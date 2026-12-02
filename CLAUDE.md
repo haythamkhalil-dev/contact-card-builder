@@ -13,6 +13,10 @@ Guidance for working in this repo. Read this first.
 > [Fixing print issues](#fixing-print-issues)): the card's Latin font is now the
 > embedded Arimo (names like "Łukasz" used to print as garbage), the small print is
 > larger and darker, and Arabic text is drawn 25% larger. Colours stay RGB on purpose.
+>
+> **2026-12-01/02: first real test prints** (by testers far from the maintainer). The
+> A4 full sheet of EU cards prints at the right size; nothing needed fixing. Details
+> and what is still untested: [Fixing print issues](#fixing-print-issues).
 
 ## What this is
 
@@ -173,8 +177,22 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
 
 ## Fixing print issues
 
-Nothing has been printed on paper yet (the maintainer had no printer); page and card
-sizes were checked only in PDF viewers. When a print happens, check:
+**Test prints so far** (both by testers far from the maintainer, who has no printer):
+
+- *2026-12-01, A4 full sheet, EU cards, 100% scaling, low-quality printer and paper:*
+  height measured 55 mm, but width 86 mm instead of 85. The PDF was checked and is
+  exact (A4 page; vertical cut marks 85.000 mm apart, row marks 55.000 mm). Not
+  followed up; likely a hand cut drifting into the 6 mm column gap / 2 mm bleed, or
+  ruler reading. If a width error is reported again, ask whether the card was cut, and
+  have them measure the two outermost vertical cut marks on an uncut sheet (should be
+  176 mm; a 1.2% printer stretch would show ~178 mm) or hold a bank card
+  (85.6 × 54 mm) against a printed card.
+- *2026-12-02, A4 full sheet, EU cards, Arabic card:* the tester reported the size
+  accurate and everything good. **Confirmed: the A4 / EU full sheet prints correctly.**
+
+Still never printed: the **US card on Letter**, the **one-card PDF at a print shop**
+(including the back side), and a QR scan from paper compared at the US vs EU module
+sizes (see *QR scan* below). When one of those is printed, check:
 
 - **Full sheet** (Letter / A4, 10 cards): printed at "Actual size" (100%)? A card
   that's the wrong size is almost always the print dialog's "Fit to page", not the
