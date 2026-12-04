@@ -496,6 +496,13 @@
   // The "Scan to save my contact" caption under the QR code, in points.
   var CAPTION_SIZE = 6.5;
 
+  // Width of the colored accent bar along the card's edge, in points. 8 pt is
+  // about 2.8 mm: wide enough to read as a solid band of color in print (the
+  // first test print, at 4 pt, looked thin and dull), and a cut a little off
+  // the line still leaves a clear stripe. The text starts 18 pt from the edge,
+  // so it keeps a 10 pt gap from the bar.
+  var ACCENT_BAR_WIDTH = 8;
+
   // Amiri's letters are small for their point size: the body of an Arabic
   // letter is about 0.7x the height of a Latin lowercase letter in Arimo at
   // the same size. So Arabic text is set 25% larger, to read like the Latin
@@ -611,7 +618,8 @@
     // `bleed` names the card edge the bar touches. On a full sheet the bar is
     // extended a little past that edge (see drawBleed), so a slightly-off cut
     // still leaves the color running right to the edge of the card.
-    ops.push({ type: "rect", x: rtl ? W - 4 : 0, y: 0, w: 4, h: H, color: acc,
+    var bar = ACCENT_BAR_WIDTH;
+    ops.push({ type: "rect", x: rtl ? W - bar : 0, y: 0, w: bar, h: H, color: acc,
                bleed: rtl ? "right" : "left" });
 
     // Width available to the text column (between the start edge and the QR,
@@ -730,7 +738,8 @@
                size: textSize(captionFont, CAPTION_SIZE), font: captionFont, color: CARD_GREY,
                align: "center" });
 
-    ops.push({ type: "rect", x: rtl ? 0 : W - 4, y: 0, w: 4, h: H, color: acc,
+    var bar = ACCENT_BAR_WIDTH;
+    ops.push({ type: "rect", x: rtl ? 0 : W - bar, y: 0, w: bar, h: H, color: acc,
                bleed: rtl ? "left" : "right" });
 
     // Nothing here depends on what was typed, so the back always fits.
