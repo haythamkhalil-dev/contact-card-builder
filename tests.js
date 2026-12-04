@@ -231,6 +231,22 @@
     assertEqual([us.w, us.h], [252, 144], "US 3.5 x 2 in");
     assertEqual([eu.w, eu.h], [240.945, 155.906], "EU 85 x 55 mm");
   });
+  test("the accent bar is 8 pt wide, on the edge, and 10 pt clear of the text", function () {
+    ["us", "eu"].forEach(function (size) {
+      ["en", "ar"].forEach(function (lang) {
+        var card = layout(sampleCard({ size: size }), lang);
+        var bar = card.ops.filter(function (op) { return op.type === "rect"; })[0];
+        var where = size + " / " + lang;
+        assertEqual([bar.w, bar.h, bar.y], [8, card.h, 0], where + ": size");
+        assertEqual(bar.x, lang === "ar" ? card.w - 8 : 0, where + ": on the edge");
+        card.ops.forEach(function (op) {
+          if (op.type !== "text" || op.align === "center") return;
+          var gap = lang === "ar" ? bar.x - op.x : op.x - (bar.x + bar.w);
+          assertTrue(gap >= 10, where + ": " + op.text + " is " + gap + " pt from the bar");
+        });
+      });
+    });
+  });
   test("too many lines: doesn't fit", function () {
     var phones = [];
     for (var i = 0; i < 9; i++) phones.push({ label: "Mobile", number: "+1 555 010" + i });
@@ -310,8 +326,8 @@
   test("the back's accent bar is on the far edge from the front's", function () {
     var data = sampleCard();
     assertEqual(barOp(layout(data, "en")).x, 0, "English front: left");
-    assertEqual(barOp(layout(data, "en", "back")).x, 248, "English back: right");
-    assertEqual(barOp(layout(data, "ar")).x, 248, "Arabic front: right");
+    assertEqual(barOp(layout(data, "en", "back")).x, 244, "English back: right");
+    assertEqual(barOp(layout(data, "ar")).x, 244, "Arabic front: right");
     assertEqual(barOp(layout(data, "ar", "back")).x, 0, "Arabic back: left");
   });
   test("the back always fits", function () {
@@ -407,7 +423,7 @@
     assertEqual(texts(back), ["امسح لحفظ جهة الاتصال", "روبن دو", "مصمم منتجات",
       "استوديو القيقب والطحلب", "موبايل", "+1 555 0188", "عمل", "+1 555 0123",
       "robin.doe@example.com", "robindoe.com"]);
-    assertEqual(barOp(back).x, 248, "bar on the right, the far edge from the front's");
+    assertEqual(barOp(back).x, 244, "bar on the right, the far edge from the front's");
     assertEqual(back.ops.filter(function (op) { return op.text === "روبن دو"; })[0].align, "right");
     assertTrue(back.fits);
   });

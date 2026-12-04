@@ -189,6 +189,11 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
   (85.6 × 54 mm) against a printed card.
 - *2026-12-02, A4 full sheet, EU cards, Arabic card:* the tester reported the size
   accurate and everything good. **Confirmed: the A4 / EU full sheet prints correctly.**
+- *2026-12-04, photo of a cut colour print:* the maintainer found the 4 pt accent bar
+  too thin and dull, so it is now 8 pt (~2.8 mm, `ACCENT_BAR_WIDTH`), front and back.
+  Nothing else moved: text still starts 18 pt from the edge (10 pt clear of the bar),
+  and the sheet's 2 mm bleed, column gap and cut marks are unchanged (the bleed strip
+  widens with the bar on its own).
 
 Still never printed: the **US card on Letter**, the **one-card PDF at a print shop**
 (including the back side), and a QR scan from paper compared at the US vs EU module
