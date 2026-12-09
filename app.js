@@ -496,6 +496,22 @@
   // The "Scan to save my contact" caption under the QR code, in points.
   var CAPTION_SIZE = 6.5;
 
+  // The name on the front, in points: NAME_SIZE when the card has room,
+  // down to NAME_SIZE_CROWDED (the size it always had) to make room for the
+  // contact lines, and down to NAME_SIZE_MIN for a very long name.
+  var NAME_SIZE = 16;
+  var NAME_SIZE_CROWDED = 13;
+  var NAME_SIZE_MIN = 9;
+
+  // The front's QR is as big as the text beside it allows: at most the full
+  // height between the card's margins (as on the back), and at least
+  // QR_SIZE_MIN of the card's height, the size it always had.
+  var QR_SIZE_MIN = 0.62;
+
+  // The short, thick accent bar between the company and the contact lines.
+  var DIVIDER_LENGTH = 22;
+  var DIVIDER_WIDTH = 2.4;
+
   // Width of the colored accent bar along the card's edge, in points. 8 pt is
   // about 2.8 mm: wide enough to read as a solid band of color in print (the
   // first test print, at 4 pt, looked thin and dull), and a cut a little off
@@ -590,6 +606,14 @@
     var M = 14, edge = 18;
     var anchorX = rtl ? W - edge : edge;   // where text starts (the "start" side)
     var align = rtl ? "right" : "left";
+    var qrGap = 10;       // the text column stops this far short of the QR
+    var captionGap = 9;   // QR box to the caption's baseline
+
+    // Width of the text column beside a QR of `qrSize` (between the start
+    // edge and the QR, keeping the gap before the QR).
+    function textColumnWidth(qrSize) {
+      return W - M - qrSize - qrGap - edge;
+    }
 
     // Draw a line of text. `sizePt` is its size in Latin type; Arabic is
     // drawn larger (textSize).
@@ -600,19 +624,62 @@
       return font;
     }
 
+    // How wide a line of text is at `sizePt` (its Latin size).
+    function widthOf(str, sizePt, bold) {
+      var font = cardFont(str, bold);
+      return textWidthPt(str, font, textSize(font, sizePt));
+    }
+
     // Extra room above a line whose Arabic text is drawn larger, so its tall
     // letters stay clear of the line above. Zero for Latin text.
     function extraRoom(str, sizePt) {
       return textSize(cardFont(str, false), sizePt) - sizePt;
     }
 
-    // --- QR: vector squares, vertically centered, on the far side ---
-    var qrSize = H * 0.62;
+    // --- Phone numbers: one column, after the widest label ---
+    // Each number starts the same distance from the edge, so they line up.
+    // If that would push a number off the card (a long number beside a short
+    // label), each number follows its own label instead.
+    // (A label's offset is its width plus two spaces, both in the label's font.)
+    var phoneOffsets = data.phones.map(function (phone) {
+      if (!phone.label) return 0;
+      var font = cardFont(phone.label, true), size = textSize(font, 6.6);
+      return textWidthPt(phone.label, font, size) + textWidthPt("  ", font, size);
+    });
+    var column = Math.max.apply(null, [0].concat(phoneOffsets));
+    // The widest a line can be and still fit beside the smallest QR (see the
+    // `fits` check at the end).
+    var widestAtTodaysQr = textColumnWidth(QR_SIZE_MIN * H) + qrGap - 2;
+    var lineUp = data.phones.every(function (phone) {
+      return column + widthOf(phone.number, 7.0, false) <= widestAtTodaysQr;
+    });
+    if (lineUp) phoneOffsets = phoneOffsets.map(function () { return column; });
+
+    // --- QR: as big as the text column leaves room for ---
+    // The text column is measured first, every line at its normal size (the
+    // name at NAME_SIZE_CROWDED). The QR then takes the rest of the width, up
+    // to the full height between the card's margins. It never gets smaller
+    // than QR_SIZE_MIN: a long line takes the room the QR doesn't need, and
+    // then shrinks (or runs into the QR) exactly as it did before.
+    var widths = [widthOf(data.displayName, NAME_SIZE_CROWDED, true)];
+    if (data.title) widths.push(widthOf(data.title, 7.6, false));
+    if (data.company) widths.push(widthOf(data.company, 7.6, false));
+    data.phones.forEach(function (phone, i) {
+      widths.push(phoneOffsets[i] + widthOf(phone.number, 7.0, false));
+    });
+    if (data.email) widths.push(widthOf(data.email, 7.0, false));
+    data.links.forEach(function (link) { widths.push(widthOf(link, 7.0, false)); });
+    var needed = Math.max.apply(null, widths);
+    var qrMax = H - 2 * M - captionGap;
+    var qrSize = Math.max(QR_SIZE_MIN * H, Math.min(qrMax, W - M - qrGap - edge - needed));
+
+    // Vertically centered with its caption, on the far side.
     var qx = rtl ? M : W - M - qrSize;
-    var qy = (H - qrSize) / 2 - 4;
+    var qy = M + (qrMax - qrSize) / 2;
     // quiet: white quiet-zone modules inside the QR box, for scannability.
     ops.push({ type: "qr", x: qx, y: qy, size: qrSize, quiet: 2, qr: qr, color: CARD_INK });
-    text(tIn(lang, "scanCaption"), qx + qrSize / 2, qy + qrSize + 9, CAPTION_SIZE, false, CARD_GREY, "center");
+    text(tIn(lang, "scanCaption"), qx + qrSize / 2, qy + qrSize + captionGap, CAPTION_SIZE, false,
+         CARD_GREY, "center");
 
     // --- Accent bar (right under RTL, left otherwise) ---
     // `bleed` names the card edge the bar touches. On a full sheet the bar is
@@ -622,17 +689,35 @@
     ops.push({ type: "rect", x: rtl ? W - bar : 0, y: 0, w: bar, h: H, color: acc,
                bleed: rtl ? "right" : "left" });
 
-    // Width available to the text column (between the start edge and the QR,
-    // keeping a 10 pt gap before the QR).
-    var qrGap = 10;
-    var textWidth = rtl
-      ? anchorX - (qx + qrSize + qrGap)
-      : (qx - qrGap) - edge;
+    var textWidth = textColumnWidth(qrSize);
 
-    // --- Name (auto-shrink to fit the text column) ---
+    // --- Name size ---
+    // NAME_SIZE when the contact lines have room at their normal spacing.
+    // On a crowded card it steps down toward NAME_SIZE_CROWDED, where every
+    // line sits where it always did, so a card that fit still fits. A long
+    // name then shrinks further to fit the width (down to NAME_SIZE_MIN).
+    // The gap under the name grows with it, a third of what it gained.
+    function nameGap(size) {
+      return 13 + Math.max(0, size - NAME_SIZE_CROWDED) / 3;
+    }
+    function contactTop(size) {
+      var top = M + size;
+      if (data.title) top += nameGap(size) + extraRoom(data.title, 7.6);
+      if (data.company) top += (data.title ? 10 : nameGap(size)) + extraRoom(data.company, 7.6);
+      return top + 7 + 13;   // the divider, then the first contact line
+    }
+    var lineCount = data.phones.length + (data.email ? 1 : 0) + data.links.length;
+    // The lowest a contact line may sit: the card's own margin (about 5 mm).
+    // A line below it can look fine on screen, but print shops only promise
+    // to cut within about 3 mm of the edge, so it could be trimmed.
+    var lastBaseline = H - M;
+    var nameSize = NAME_SIZE;
+    while (nameSize > NAME_SIZE_CROWDED &&
+           contactTop(nameSize) + Math.max(0, lineCount - 1) * 11.5 > lastBaseline) {
+      nameSize -= 0.5;
+    }
     var nameFont = cardFont(data.displayName, true);
-    var nameSize = 13;
-    while (nameSize > 9 && textWidthPt(data.displayName, nameFont, nameSize) > textWidth) {
+    while (nameSize > NAME_SIZE_MIN && textWidthPt(data.displayName, nameFont, nameSize) > textWidth) {
       nameSize -= 0.5;
     }
     var y = M + nameSize;
@@ -642,13 +727,13 @@
 
     // --- Title ---
     if (data.title) {
-      y += 13 + extraRoom(data.title, 7.6);
+      y += nameGap(nameSize) + extraRoom(data.title, 7.6);
       text(data.title, anchorX, y, 7.6, false, acc);
     }
 
     // --- Company (under the title; shrinks to fit, since names run long) ---
     if (data.company) {
-      y += (data.title ? 10 : 13) + extraRoom(data.company, 7.6);
+      y += (data.title ? 10 : nameGap(nameSize)) + extraRoom(data.company, 7.6);
       var companyFont = cardFont(data.company, false);
       var companySize = 7.6;
       while (companySize > 6 &&
@@ -658,36 +743,24 @@
       text(data.company, anchorX, y, companySize, false, CARD_GREY);
     }
 
-    // --- Divider ---
+    // --- Divider: a short, thick accent bar, centered where a rule would be ---
     y += 7;
-    var dividerLen = Math.min(96, textWidth);
-    ops.push({ type: "line", x1: anchorX, y1: y, x2: rtl ? anchorX - dividerLen : anchorX + dividerLen,
-               y2: y, width: 0.8, color: acc });
+    ops.push({ type: "rect", x: rtl ? anchorX - DIVIDER_LENGTH : anchorX, y: y - DIVIDER_WIDTH / 2,
+               w: DIVIDER_LENGTH, h: DIVIDER_WIDTH, color: acc });
 
     // --- Contact lines: phones (label + number), email, links ---
     // Lines are 11.5 pt apart. On a crowded card they move closer together
-    // (down to CONTACT_STEP_MIN) so the last line stays on the card; cards
-    // that already fit are laid out exactly as before.
+    // (down to CONTACT_STEP_MIN) so the last line stays on the card.
     y += 13;
-    var lineCount = data.phones.length + (data.email ? 1 : 0) + data.links.length;
-    // The lowest a contact line may sit: the card's own margin (about 5 mm).
-    // A line below it can look fine on screen, but print shops only promise
-    // to cut within about 3 mm of the edge, so it could be trimmed.
-    var lastBaseline = H - M;
     var step = 11.5;
     if (lineCount > 1 && y + (lineCount - 1) * step > lastBaseline) {
       step = Math.max(CONTACT_STEP_MIN, (lastBaseline - y) / (lineCount - 1));
     }
     var fits = lineCount === 0 || y + (lineCount - 1) * step <= lastBaseline + 0.01;
-    data.phones.forEach(function (phone) {
-      if (phone.label) {
-        var labelFont = text(phone.label, anchorX, y, 6.6, true, acc);
-        var labelSize = textSize(labelFont, 6.6);
-        var offset = textWidthPt(phone.label, labelFont, labelSize) + textWidthPt("  ", labelFont, labelSize);
-        text(phone.number, rtl ? anchorX - offset : anchorX + offset, y, 7.0, false, CARD_INK);
-      } else {
-        text(phone.number, anchorX, y, 7.0, false, CARD_INK);
-      }
+    data.phones.forEach(function (phone, i) {
+      if (phone.label) text(phone.label, anchorX, y, 6.6, true, acc);
+      var offset = phoneOffsets[i];
+      text(phone.number, rtl ? anchorX - offset : anchorX + offset, y, 7.0, false, CARD_INK);
       y += step;
     });
 
@@ -714,8 +787,9 @@
   }
 
   // The back of the card: one large QR code, centered, with the caption under
-  // it. It's bigger than the front's QR, so its squares print bigger and scan
-  // more easily. The accent bar goes on the far edge: a card is turned over
+  // it. It's as big as the front's QR can get, and bigger whenever a long line
+  // on the front leaves that one less room, so its squares print bigger and
+  // scan more easily. The accent bar goes on the far edge: a card is turned over
   // like a page, which swaps left and right, so the colored edge shows on
   // both sides. Same drawing operations as the front, so the PDF and the
   // preview draw it the same way.

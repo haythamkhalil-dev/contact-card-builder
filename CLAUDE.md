@@ -17,6 +17,13 @@ Guidance for working in this repo. Read this first.
 > **2026-12-01/02: first real test prints** (by testers far from the maintainer). The
 > A4 full sheet of EU cards prints at the right size; nothing needed fixing. Details
 > and what is still untested: [Fixing print issues](#fixing-print-issues).
+>
+> **2026-12-09: front redesign** (asked for by the maintainer, picked from mockups): a
+> bigger name, phone numbers in one column, a short thick divider, and a front QR that
+> grows into whatever room the text leaves. See [The front's layout](#the-fronts-layout).
+> Rejected in the mockups: a pale accent panel behind the QR (prints as dots on cheap
+> printers; the room is better spent on a bigger QR) and accent markers before each
+> contact line (they narrow every line).
 
 ## What this is
 
@@ -140,8 +147,10 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
    preview's Front/Back switch (it flips the card) and the `card-2-sided_…` file name.
    The full sheet stays front-only (duplex alignment can't be verified without a
    printer). With the back blank, every PDF is byte-identical to before.
-   - *Large QR* (`layoutBack()`): centered QR, bigger modules than the front's, accent
-     bar on the far edge (a card turns over like a page).
+   - *Large QR* (`layoutBack()`): centered QR, accent bar on the far edge (a card turns
+     over like a page). Since the 2026-12-09 redesign, the front's QR can be as big as
+     this one. The back's is bigger only when a long line shrinks the front's. Kept for
+     now; the maintainer may remove this option later.
    - *Card in the other language* (maintainer's spec, 2026-11-17): 3 optional fields
      (name / title / company in the other language; empty → the front's text). Phone
      labels are translated through `PHONE_LABELS` pairs; custom ones print as
@@ -175,6 +184,29 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
 - *Bleed / crop marks on the one-card PDF* — keeps the PDF exactly card-sized. Revisit
   only if a print shop asks for bleed, and then as an option.
 
+## The front's layout
+
+Since 2026-12-09, `layoutCard()` lays out the front like this:
+
+- **The QR is adaptive.** Every line is measured at its normal size first (the name
+  at 13 pt). The QR takes the rest of the width, from `QR_SIZE_MIN` (62% of the card's
+  height, the size it always had) up to the full height between the margins (the same
+  as the back's large QR). The text keeps the full 10 pt gap to it. Only once the QR
+  is down to its smallest can a long line run into the gap, as before.
+- **The name** is `NAME_SIZE` (16 pt) when the contact lines have room at their normal
+  11.5 pt spacing. On a crowded card it steps down toward `NAME_SIZE_CROWDED` (13 pt).
+  At 13 pt every line sits exactly where it used to, so no card that used to fit stops
+  fitting. A long name still shrinks to fit the width (down to `NAME_SIZE_MIN`, 9 pt).
+- **Phone numbers line up** after the widest label, unless that would push a number
+  off the card. Then each number follows its own label, as before.
+- **The divider** is a short, thick accent bar (`DIVIDER_LENGTH` × `DIVIDER_WIDTH`),
+  centered where the old thin rule was.
+
+The rule from the redesign: **nothing gets smaller than before**, so a card that fit
+still fits. It was checked by laying out 5,000 generated cards with the old and the new
+code. No card stopped fitting, and no QR, name or company got smaller. `tests.js`
+covers each rule ("The front's QR, name and phone column").
+
 ## Fixing print issues
 
 **Test prints so far** (both by testers far from the maintainer, who has no printer):
@@ -206,11 +238,16 @@ sizes (see *QR scan* below). When one of those is printed, check:
   purpose), `SHEET_BLEED` (5.67 pt = 2 mm of accent bar past the card edge),
   `SHEET_MIN_MARGIN` (28 pt ≈ 10 mm from the paper edge; home printers can't print to
   the edge), and the mark `offset` / `len` in `drawCutMarks()`.
-- **QR scan**: compare the US card with 5 links (warned as dense, 0.39 mm modules)
-  with the EU card holding the same details (not warned, 0.42 mm). If the warned one
-  scans easily, lower `QR_MIN_MODULE_MM`; if the unwarned one struggles, raise it.
+- **QR scan**: the front's QR is adaptive (see [The front's layout](#the-fronts-layout)),
+  so to test the threshold, keep it at its smallest with a long line. The test card
+  with 5 links and a long email (`manyLinks` and `longEmail` in `tests.js`) gives a US
+  card warned as dense (0.39 mm modules) and an EU card that isn't (0.42 mm). If the
+  warned one scans easily, lower `QR_MIN_MODULE_MM`; if the unwarned one struggles,
+  raise it. With a short email, the same links get the biggest QR (0.47 mm US,
+  0.52 mm EU).
 - **Text near the edges**: contact lines stop at the card's 14 pt (~5 mm) margin `M` in
-  `layoutCard()`, because print shops only promise to cut within ~3 mm.
+  `layoutCard()`, because print shops only promise to cut within ~3 mm. The front's
+  QR, at its biggest, and its caption also reach that margin at the top and bottom.
 - **Small print**: is the caption under the QR (`CAPTION_SIZE`, 6.5 pt) readable, and
   the grey (`CARD_GREY`, `#575c63`, also the company line) solid rather than dotty?
   On an Arabic card, do the title, company and phone labels read about as large as

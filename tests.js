@@ -256,19 +256,112 @@
     var email = "robin.doe.product.design.department@maple-and-moss-studio.example.com";
     assertFalse(layout(sampleCard({ email: email })).fits);
   });
-  test("many links in the QR: too dense to scan", function () {
-    var links = ["robindoe.com", "linkedin.com/in/robindoe", "github.com/robindoe",
-                 "instagram.com/robindoe", "behance.net/robindoe"];
-    assertEqual(CC.qrScanCheck(layout(sampleCard({ links: links }))), "dense");
+  // Five links make a dense QR; a long email beside them keeps the QR at
+  // its smallest size (see "The front's QR" below).
+  var manyLinks = ["robindoe.com", "linkedin.com/in/robindoe", "github.com/robindoe",
+                   "instagram.com/robindoe", "behance.net/robindoe"];
+  var longEmail = "robin.doe@maple-and-moss-studio.com";
+  test("many links beside a long email: too dense to scan", function () {
+    assertEqual(CC.qrScanCheck(layout(sampleCard({ links: manyLinks, email: longEmail }))), "dense");
   });
   test("the same links, unticked from the QR: scans again", function () {
-    var links = ["robindoe.com", "linkedin.com/in/robindoe", "github.com/robindoe",
-                 "instagram.com/robindoe", "behance.net/robindoe"];
-    var data = sampleCard({ links: links, linksInVCard: false });
+    var data = sampleCard({ links: manyLinks, email: longEmail, linksInVCard: false });
     assertEqual(CC.qrScanCheck(layout(data)), "ok");
+  });
+  test("the same links with a short email: the QR grows, and scans", function () {
+    assertEqual(CC.qrScanCheck(layout(sampleCard({ links: manyLinks }))), "ok");
   });
   test("no QR at all (data too big): too-big", function () {
     assertEqual(CC.qrScanCheck(CC.layoutCard(sampleCard(), "en", null)), "too-big");
+  });
+
+  group("The front's QR, name and phone column");
+
+  // The front's QR drawing operation.
+  function frontQr(card) {
+    return card.ops.filter(function (op) { return op.type === "qr"; })[0];
+  }
+  // Width of a text drawing operation in points, from jsPDF's font metrics.
+  var metrics = new window.jspdf.jsPDF({ unit: "pt" });
+  function textWidth(op) {
+    metrics.setFont(op.font.family, op.font.style);
+    return metrics.getStringUnitWidth(op.text) * op.size;
+  }
+  // `count` phones, all labelled "Mobile".
+  function phoneLines(count) {
+    var phones = [];
+    for (var i = 0; i < count; i++) phones.push({ label: "Mobile", number: "+1 555 010" + i });
+    return phones;
+  }
+
+  test("with room, the QR fills the height between the margins", function () {
+    ["us", "eu"].forEach(function (size) {
+      ["en", "ar"].forEach(function (lang) {
+        var card = layout(sampleCard({ size: size }), lang);
+        var op = frontQr(card);
+        assertEqual(Math.round(op.y * 1000), 14000, size + " / " + lang + ": top margin");
+        assertEqual(Math.round((op.y + op.size + 9) * 1000), Math.round((card.h - 14) * 1000),
+                    size + " / " + lang + ": caption on the bottom margin");
+      });
+    });
+  });
+  test("a long line makes the QR smaller, and the text keeps 10 pt clear of it", function () {
+    ["en", "ar"].forEach(function (lang) {
+      var card = layout(sampleCard({ email: "robin.doe@maplemoss-studio.com" }), lang);
+      var op = frontQr(card);
+      assertTrue(op.size < card.h - 2 * 14 - 9, lang + ": smaller than the biggest");
+      assertTrue(op.size > card.h * 0.62, lang + ": bigger than the smallest");
+      card.ops.forEach(function (t) {
+        if (t.type !== "text" || t.align === "center") return;
+        var gap = lang === "ar" ? (t.x - textWidth(t)) - (op.x + op.size) : op.x - (t.x + textWidth(t));
+        assertTrue(gap >= 10 - 0.001, lang + ": " + t.text + " is " + gap + " pt from the QR");
+      });
+    });
+  });
+  test("the QR is never smaller than it used to be (62% of the card's height)", function () {
+    ["us", "eu"].forEach(function (size) {
+      var card = layout(sampleCard({ size: size, email: longEmail }));
+      assertEqual(frontQr(card).size, card.h * 0.62, size);
+    });
+  });
+  test("the name is 16 pt with room, and steps down (not below 13 pt) on a crowded card", function () {
+    var crowded = layout(sampleCard({ phones: phoneLines(5), links: ["robindoe.com"] }));
+    var name = textSizes(crowded)["Robin Doe"];
+    assertTrue(name < 16 && name >= 13, "crowded: " + name);
+    assertTrue(crowded.fits, "and it fits");
+  });
+  test("cards with as many contact lines as before still fit", function () {
+    // The most lines that fit with the name at 13 pt (title and company shown).
+    [["us", "en", 7], ["us", "ar", 6], ["eu", "en", 8], ["eu", "ar", 8]].forEach(function (c) {
+      var data = sampleCard({ size: c[0], phones: phoneLines(c[2]), email: "", links: [] });
+      assertTrue(layout(data, c[1]).fits, c[0] + " / " + c[1] + ": " + c[2] + " lines");
+    });
+  });
+  test("a long name still shrinks to fit beside the QR", function () {
+    var card = layout(sampleCard({ displayName: "Maximiliana Montgomery-Featherstonehaugh" }));
+    var name = card.ops.filter(function (op) { return op.text === "Maximiliana Montgomery-Featherstonehaugh"; })[0];
+    assertTrue(name.size < 13, "shrunk: " + name.size);
+  });
+  test("phone numbers line up in one column, English and Arabic", function () {
+    ["en", "ar"].forEach(function (lang) {
+      var data = sampleCard({ phones: [{ label: "WhatsApp", number: "+1 555 0188" },
+                                       { label: "Home", number: "+1 555 0123" }] });
+      var card = layout(data, lang);
+      var xs = card.ops.filter(function (op) { return /^\+1 555/.test(op.text); })
+                       .map(function (op) { return op.x; });
+      assertEqual(xs.length, 2, lang);
+      assertEqual(xs[0], xs[1], lang + ": same x");
+    });
+  });
+  test("a number too long for the column follows its own label instead", function () {
+    var long = "+1 555 0123 4567 8901 23456";
+    var data = sampleCard({ company: "", email: "", links: [],
+                            phones: [{ label: "WhatsApp", number: "+1 555 0188" },
+                                     { label: "Home", number: long }] });
+    var card = layout(data);
+    var x = function (str) { return card.ops.filter(function (op) { return op.text === str; })[0].x; };
+    assertTrue(x(long) < x("+1 555 0188"), "closer to its label");
+    assertTrue(card.fits, "and it fits");
   });
 
   group("The back of the card (one-card PDF only)");
@@ -313,14 +406,17 @@
       });
     });
   });
-  test("the back's QR is centered, inside the margins, and bigger than the front's", function () {
+  test("the back's QR is centered, inside the margins, and at least as big as the front's", function () {
     ["us", "eu"].forEach(function (size) {
       var data = sampleCard({ size: size });
       var back = layout(data, "en", "back");
       var op = qrOp(back);
       assertEqual(Math.round((op.x + op.size / 2) * 1000), Math.round(back.w / 2 * 1000), size + " centered");
       assertTrue(op.y >= 14 && op.y + op.size <= back.h - 14, size + " inside the margins");
-      assertTrue(op.size > qrOp(layout(data)).size, size + " bigger than the front's");
+      assertTrue(op.size >= qrOp(layout(data)).size, size + " as big as the front's");
+      var crowded = sampleCard({ size: size, email: longEmail });
+      assertTrue(qrOp(layout(crowded, "en", "back")).size > qrOp(layout(crowded)).size,
+                 size + " bigger than a front with a long line");
     });
   });
   test("the back's accent bar is on the far edge from the front's", function () {
@@ -335,9 +431,7 @@
                       "en", "back").fits);
   });
   test("a QR too dense for the front scans on the back", function () {
-    var links = ["robindoe.com", "linkedin.com/in/robindoe", "github.com/robindoe",
-                 "instagram.com/robindoe", "behance.net/robindoe"];
-    var data = sampleCard({ links: links });
+    var data = sampleCard({ links: manyLinks, email: longEmail });
     assertEqual(CC.qrScanCheck(layout(data)), "dense", "front");
     assertEqual(CC.qrScanCheck(layout(data, "en", "back")), "ok", "back");
   });
@@ -484,7 +578,7 @@
 
   test("Latin text keeps its sizes; the caption is 6.5 pt", function () {
     var sizes = textSizes(layout(sampleCard({ company: "" }), "en"));
-    assertEqual(sizes["Robin Doe"], 13, "name");
+    assertEqual(sizes["Robin Doe"], 16, "name");
     assertEqual(sizes["Product Designer"], 7.6, "title");
     assertEqual(sizes["Mobile"], 6.6, "phone label");
     assertEqual(sizes["robin.doe@example.com"], 7, "email");
@@ -494,7 +588,7 @@
     var data = sampleCard({ displayName: "روبن دو", title: "مصمم منتجات", company: "",
                             phones: [{ label: "جوال", number: "+1 555 0188" }] });
     var sizes = textSizes(layout(data, "ar"));
-    assertEqual(sizes["روبن دو"], 13, "name keeps its size");
+    assertEqual(sizes["روبن دو"], 16, "name keeps its size");
     assertEqual(sizes["مصمم منتجات"], 9.5, "title");
     assertEqual(sizes["جوال"], 8.25, "phone label");
     assertEqual(sizes["+1 555 0188"], 7, "the number stays Latin-sized");
