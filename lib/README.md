@@ -11,15 +11,17 @@ step — the browser loads these `.js` files directly via `<script>` tags.
 |-----------------------|-------------------------|------------------------------------------------|--------|
 | `qrcode.js`           | qrcode-generator 1.4.4  | Building the QR matrix from the vCard text      | https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js |
 | `jspdf.umd.min.js`    | jsPDF 2.5.2             | Generating the PDF; QR drawn as vector squares  | https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js |
-| `amiri-font.js`       | Amiri Regular (SIL OFL 1.1), subset | Embedded Arabic font so the PDF can render Arabic | https://github.com/google/fonts/tree/main/ofl/amiri |
-| `amiri-regular.woff2` | Amiri Regular (SIL OFL 1.1), Arabic subset; exact version not recorded (fontsource `@latest`, downloaded 2026-07-01) | Web font so the live **preview** renders Arabic in the same face as the PDF | https://cdn.jsdelivr.net/fontsource/fonts/amiri@latest/arabic-400-normal.woff2 |
+| `amiri-font.js`       | Amiri 1.002 Regular (SIL OFL 1.1, see `amiri-OFL.txt`), subset | Embedded Arabic font so the PDF can render Arabic | https://github.com/google/fonts/tree/main/ofl/amiri |
+| `amiri-regular.woff2` | Amiri 1.002 Regular (SIL OFL 1.1, see `amiri-OFL.txt`), Arabic subset, via fontsource `@latest` (downloaded 2026-07-01; version read from the font's name table) | Web font so the live **preview** renders Arabic in the same face as the PDF | https://cdn.jsdelivr.net/fontsource/fonts/amiri@latest/arabic-400-normal.woff2 |
 | `readex-pro-latin-wght.woff2`, `readex-pro-arabic-wght.woff2` | Readex Pro (SIL OFL 1.1, see `readex-pro-OFL.txt`) via @fontsource-variable/readex-pro 5.3.0, variable weight 160–700, Latin + Arabic subsets | The app's own **UI font** (not the card), with matching Latin and Arabic designs | https://cdn.jsdelivr.net/npm/@fontsource-variable/readex-pro@5.3.0/files/readex-pro-latin-wght-normal.woff2 (and `-arabic-`) |
 | `arimo-font.js`, `arimo-regular.woff2`, `arimo-bold.woff2` | Arimo 1.33 Regular + Bold (SIL OFL 1.1, see `arimo-OFL.txt`), subset to Latin-1, Latin Extended-A, Romanian and Vietnamese | The card's Latin font: embedded in the PDF (`arimo-font.js`) and drawn by the preview (`.woff2`), both built from the same subset | https://github.com/googlefonts/Arimo/tree/22e482e2ce0ebb2e6f88ba49d029d60f558d5d67/fonts/ttf |
 
 `amiri-font.js` is a jsPDF font module: `Amiri-Regular.ttf` was subset (Latin + Arabic
 + presentation forms) with `fonttools`, base64-encoded, and wrapped so it registers
 itself as the `Amiri` font on every jsPDF document. To regenerate: subset the TTF, then
-base64-encode it into the same wrapper.
+base64-encode it into the same wrapper. Both Amiri files are version 1.002 (read from
+the fonts themselves); the OFL text ships alongside as `amiri-OFL.txt`, as the license
+requires.
 
 `amiri-regular.woff2` is the browser-side counterpart, loaded via `@font-face` in
 `style.css` so the preview card matches the PDF. The preview feeds it the same

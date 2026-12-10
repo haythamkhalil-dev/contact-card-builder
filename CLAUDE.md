@@ -24,6 +24,11 @@ Guidance for working in this repo. Read this first.
 > Rejected in the mockups: a pale accent panel behind the QR (prints as dots on cheap
 > printers; the room is better spent on a bigger QR) and accent markers before each
 > contact line (they narrow every line).
+>
+> **2026-12-10: priorities.** The maintainer approved the redesign before any print of
+> it (it's live). **Printing at home (the full sheet) comes first.** The back side is
+> low priority: it's awkward to print at home, and a print shop does its own layout
+> work anyway. Keep it working, but don't spend effort on it unless asked.
 
 ## What this is
 
@@ -150,7 +155,8 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
    - *Large QR* (`layoutBack()`): centered QR, accent bar on the far edge (a card turns
      over like a page). Since the 2026-12-09 redesign, the front's QR can be as big as
      this one. The back's is bigger only when a long line shrinks the front's. Kept for
-     now; the maintainer may remove this option later.
+     now; the maintainer may remove this option later (the back side is low priority,
+     see the 2026-12-10 status note).
    - *Card in the other language* (maintainer's spec, 2026-11-17): 3 optional fields
      (name / title / company in the other language; empty → the front's text). Phone
      labels are translated through `PHONE_LABELS` pairs; custom ones print as
@@ -227,9 +233,16 @@ covers each rule ("The front's QR, name and phone column").
   and the sheet's 2 mm bleed, column gap and cut marks are unchanged (the bleed strip
   widens with the bar on its own).
 
+The 2026-12-02 result still holds for the sheet's size and cut marks: the 8 pt bar and
+the 2026-12-09 redesign didn't move them. But **no card with the 8 pt bar or the
+redesigned front has been printed yet.** At the next home print, also check the
+redesign: is the 16 pt name and the thick divider as good on paper as on screen, does
+the bigger QR scan easily, and is there still clear white between it and the cut edge
+(at its biggest it reaches the 14 pt margin)? Try an Arabic card too.
+
 Still never printed: the **US card on Letter**, the **one-card PDF at a print shop**
-(including the back side), and a QR scan from paper compared at the US vs EU module
-sizes (see *QR scan* below). When one of those is printed, check:
+(including the back side, low priority), and a QR scan from paper compared at the US
+vs EU module sizes (see *QR scan* below). When one of those is printed, check:
 
 - **Full sheet** (Letter / A4, 10 cards): printed at "Actual size" (100%)? A card
   that's the wrong size is almost always the print dialog's "Fit to page", not the
