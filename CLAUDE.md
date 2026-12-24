@@ -5,9 +5,9 @@ Guidance for working in this repo. Read this first.
 > **Status (2026-12-24): finished and live.** Version 1.1 made the app installable and
 > usable offline, more private, and gave it releases (see
 > [Offline and install](#offline-and-install), [Privacy](#privacy) and
-> [Releases](#releases)). It was tested on a Linux laptop, in Brave 159 and Firefox 162.
-> Still open before the tag `v1.1.0`: a check on a phone, and a review of the new Arabic
-> texts, both by the maintainer.
+> [Releases](#releases)). It was tested on a Linux laptop, in Brave 159 and Firefox 162,
+> and on the maintainer's phone, who also reviewed the new Arabic texts. The tag is
+> `v1.1.0`. Not tested yet: iPhone and Safari.
 >
 > After that, the expected reason to come back is a **real test print** that shows
 > something to fix (see [Fixing print issues](#fixing-print-issues)). Roadmap items 6 and
