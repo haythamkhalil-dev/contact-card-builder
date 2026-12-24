@@ -49,6 +49,8 @@
     li.pass { color: var(--ink); }
     .fail, .fail .mark { color: var(--fail); }
     li.fail { background: var(--fail-bg); color: var(--ink); }
+    li.skip, .skip .mark { color: var(--muted); }
+    iframe { width: 390px; height: 500px; max-width: 100%; border: 1px solid var(--line); }
     pre { margin-block: 0.3rem 0.2rem; margin-inline: 2.6rem 0; white-space: pre-wrap; overflow-wrap: anywhere;
           font: 0.8rem/1.4 ui-monospace, monospace; color: var(--fail); }
     a { color: inherit; }
@@ -66,6 +68,8 @@
   <script src="lib/amiri-font.js"></script>
   <script src="lib/arimo-font.js"></script>
   <script src="app.js"></script>
+  <!-- Here it's a plain script: the browser never installs it, so nothing in it starts. -->
+  <script src="sw.js"></script>
   <script src="tests.js"></script>
 </body>
 </html>

@@ -114,6 +114,11 @@
       cardUnprintable: "The card can't print these characters: {chars}. It prints Latin and Arabic letters. The QR code and contact file keep them.",
       btnClearForm: "Clear form",
       confirmClearForm: "Clear the form? This also deletes the details saved in this browser.",
+      // The end of the form (offline.js shows these when they apply).
+      offlineReady: "Works without internet too.",
+      newVersion: "A new version is ready.",
+      reload: "Reload",
+      install: "Install as an app",
     },
     ar: {
       appTitle: "منشئ بطاقة التواصل",
@@ -199,6 +204,10 @@
       cardUnprintable: "لا يمكن طباعة هذه الحروف على البطاقة: {chars}. تُطبع الحروف العربية واللاتينية فقط، ويحتفظ بها رمز QR وملف جهة الاتصال.",
       btnClearForm: "مسح النموذج",
       confirmClearForm: "هل تريد مسح النموذج؟ سيؤدي ذلك أيضًا إلى حذف البيانات المحفوظة في هذا المتصفح.",
+      offlineReady: "يعمل أيضًا دون إنترنت.",
+      newVersion: "يتوفر إصدار جديد.",
+      reload: "إعادة التحميل",
+      install: "تثبيت التطبيق",
     },
   };
 
@@ -1506,6 +1515,35 @@
 
   function saveForm() {
     try { localStorage.setItem(FORM_KEY, JSON.stringify(snapshotForm())); } catch (e) {}
+    tellListeners();
+  }
+
+  // Would a reload bring everything back? Yes when the saved copy is what the
+  // form shows, or when nothing was filled in. offline.js asks this before it
+  // offers a new version: with storage blocked, or after another tab saved a
+  // different form, a reload would lose what was typed here.
+  function reloadIsSafe() {
+    var saved = null;
+    try { saved = localStorage.getItem(FORM_KEY); } catch (e) {}
+    return saved === JSON.stringify(snapshotForm()) || formIsUntouched();
+  }
+
+  // Is every field as the page first shows it?
+  function formIsUntouched() {
+    var fields = document.querySelectorAll("#card-form input, #card-form select");
+    return Array.prototype.every.call(fields, function (el) {
+      if (el.tagName === "SELECT") return el.selectedIndex === 0;
+      if (el.type === "checkbox" || el.type === "radio") return el.checked === el.defaultChecked;
+      return el.value === el.defaultValue;
+    });
+  }
+
+  // Code outside this file (offline.js) can follow the form and the language:
+  // it's called after each change, once the form was saved.
+  var changeListeners = [];
+  function onChange(listener) { changeListeners.push(listener); }
+  function tellListeners() {
+    changeListeners.forEach(function (listener) { listener(); });
   }
 
   function loadSavedForm() {
@@ -1765,6 +1803,7 @@
 
     // Refresh the preview so the empty-state sample matches the new language.
     syncPreview();
+    tellListeners();
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -1822,7 +1861,7 @@
     console.log("Contact Card Builder: vCard + QR + PDF ready.");
   });
 
-  // Expose for tests.html and future steps.
+  // Expose for offline.js and tests.html.
   window.ContactCard = {
     readForm: readForm,
     escapeVCard: escapeVCard,
@@ -1844,5 +1883,9 @@
     downloadBlob: downloadBlob,
     applyLanguage: applyLanguage,
     snapshotForm: snapshotForm,
+    reloadIsSafe: reloadIsSafe,
+    onChange: onChange,
+    text: t,
+    I18N: I18N,
   };
 })();

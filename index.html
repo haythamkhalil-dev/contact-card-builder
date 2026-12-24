@@ -7,7 +7,11 @@
   <title>Contact Card Builder</title>
   <meta name="description" content="Generate a print-ready PDF business card, QR code, and vCard — right in your browser. No backend, no signup." />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <!-- The bar around the installed app, in the board's color. A normal browser tab keeps its own. -->
+  <meta name="theme-color" content="#dde1e5" media="(display-mode: standalone) and (prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#24282e" media="(display-mode: standalone) and (prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -231,6 +235,13 @@
             <p class="form-memory__note" id="saved-note" data-i18n="noteSaved">Your details are saved in this browser, so they're still here next time.</p>
             <button type="button" class="btn-text" id="clear-form" data-i18n="btnClearForm">Clear form</button>
           </div>
+
+          <!-- offline.js offers a new version here, and shows what else applies. -->
+          <div class="form-about">
+            <p id="update" role="status"></p>
+            <p><span id="offline-ready" data-i18n="offlineReady" hidden>Works without internet too.</span></p>
+            <button type="button" class="btn-text" id="install" data-i18n="install" hidden>Install as an app</button>
+          </div>
         </div>
 
         <!-- Stays in view at the bottom of the form. Its label follows the
@@ -278,5 +289,6 @@
   <script src="lib/amiri-font.js"></script>
   <script src="lib/arimo-font.js"></script>
   <script src="app.js"></script>
+  <script src="offline.js"></script>
 </body>
 </html>

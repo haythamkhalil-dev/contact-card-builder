@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The app's icon when it's installed: the logo (a card with crop marks) in white, on purple.
+       The PNG files here are made from this one. In apple-touch-icon.png and icon-maskable-512.png
+       the square has no round corners, because phones cut their own shape. In the maskable one the
+       logo is also smaller, scale(1.2). -->
+  <rect width="64" height="64" rx="14" fill="#6a35c9" />
+  <g transform="translate(32 32) scale(1.4) translate(-16 -16)">
+    <rect x="6" y="8" width="20" height="16" rx="1.5" fill="#ffffff" />
+    <path d="M7 2v4M7 26v4M25 2v4M25 26v4M0 9h4M0 23h4M28 9h4M28 23h4" stroke="#ffffff" stroke-width="1.75" />
+  </g>
+</svg>

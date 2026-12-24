@@ -6,10 +6,24 @@
 //
 //  To add a test: pick a group (or start one with `group("...")`), then
 //    test("what it checks", function () { assertEqual(actual, expected); });
+//  A test may be async. One that reads the app's own files needs a server, so
+//  write serverTest(...) instead: opened from disk, it's shown as skipped.
+//  To run those too: python3 -m http.server 8010, then
+//  http://localhost:8010/tests.html
 // =============================================================================
 
-(function () {
+(async function () {
   "use strict";
+
+  var ON_SERVER = /^https?:$/.test(location.protocol);
+
+  // The files on the server are tested, not the copy that sw.js made of them.
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    var installed = await navigator.serviceWorker.getRegistration();
+    if (installed) await installed.unregister();
+    location.reload();
+    return;
+  }
 
   var CC = window.ContactCard;
   var groups = [];
@@ -24,6 +38,12 @@
 
   function test(name, fn) {
     groups[groups.length - 1].tests.push({ name: name, fn: fn });
+  }
+
+  // A test that needs a web server: browsers don't let a page read files, or
+  // install a service worker, when it was opened from disk.
+  function serverTest(name, fn) {
+    groups[groups.length - 1].tests.push({ name: name, fn: fn, needsServer: true });
   }
 
   // Values are compared as JSON, so arrays and objects work too, and hidden
@@ -636,6 +656,169 @@
                 "card-sheet_EU-A4_AR_2026-11-14_10-32-05.pdf");
   });
 
+  group("Texts");
+
+  test("English and Arabic have the same texts, and none is empty", function () {
+    assertEqual(Object.keys(CC.I18N.ar).sort(), Object.keys(CC.I18N.en).sort());
+    ["en", "ar"].forEach(function (lang) {
+      Object.keys(CC.I18N[lang]).forEach(function (key) {
+        assertTrue(CC.I18N[lang][key].length > 0, lang + "." + key);
+      });
+    });
+  });
+
+  group("Offline and installing");
+
+  // FILES, VERSION and the functions used here are in sw.js. In this page it's
+  // a plain script: the browser never installs it, so nothing in it starts.
+
+  async function read(file) {
+    var response = await fetch(file, { cache: "no-store" });
+    if (!response.ok) throw new Error(file + ": " + response.status);
+    return response;
+  }
+  async function readText(file) { return (await read(file)).text(); }
+
+  async function until(what, check, seconds) {
+    for (var i = 0; i < seconds * 33; i++) {
+      if (check()) return;
+      await new Promise(function (done) { setTimeout(done, 30); });
+    }
+    throw new Error("waited too long for: " + what);
+  }
+
+  // Opens a page in a frame and runs `use` with its window.
+  async function inFrame(address, use) {
+    var frame = document.createElement("iframe");
+    frame.title = "The page under test";
+    frame.src = address;
+    var loaded = new Promise(function (done) { frame.onload = done; });
+    document.body.appendChild(frame);
+    try {
+      await loaded;
+      await use(frame.contentWindow);
+    } finally {
+      frame.remove();
+    }
+  }
+
+  // Runs `use` and puts this browser's saved form and language back after it.
+  async function keepingStorage(use) {
+    var keys = ["ccb-form", "ccb-lang"];
+    var before = keys.map(function (key) { return localStorage.getItem(key); });
+    try {
+      await use();
+    } finally {
+      keys.forEach(function (key, i) {
+        if (before[i] === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, before[i]);
+      });
+    }
+  }
+
+  // Types into a field of the app, like a user does.
+  function typeInto(app, id, value) {
+    var field = app.document.getElementById(id);
+    field.value = value;
+    field.dispatchEvent(new app.Event("input", { bubbles: true }));
+  }
+
+  serverTest("the offline copy has every file the app needs, and no others", async function () {
+    var page = new DOMParser().parseFromString(await readText("index.html"), "text/html");
+    var needed = ["index.html"];
+    page.querySelectorAll("script[src], link[href]").forEach(function (el) {
+      needed.push(el.getAttribute("src") || el.getAttribute("href"));
+    });
+    for (var found of (await readText("style.css")).matchAll(/url\("([^"]+)"\)/g)) needed.push(found[1]);
+    JSON.parse(await readText("manifest.webmanifest")).icons.forEach(function (icon) { needed.push(icon.src); });
+    assertEqual(FILES.slice().sort(), Array.from(new Set(needed)).sort());
+  });
+  serverTest("the version in sw.js belongs to these files", async function () {
+    var contents = await Promise.all(FILES.map(async function (file) { return (await read(file)).arrayBuffer(); }));
+    var right = await fingerprint(contents);
+    if (VERSION !== right) throw new Error('A file changed. In sw.js, write: const VERSION = "' + right + '";');
+  });
+  serverTest("only the app's own files are answered from the copy", function () {
+    var at = function (address) { return fileFor(new URL(address, location.href).href); };
+    assertEqual(["./", "./?from=home", "index.html", "lib/qrcode.js"].map(at),
+                ["index.html", "index.html", "index.html", "lib/qrcode.js"]);
+    assertEqual(["tests.html", "sw.js", "lib/", "nothing.js", "/elsewhere/app.js", "https://example.invalid/app.js"].map(at),
+                [null, null, null, null, null, null]);
+  });
+  serverTest("old copies are removed, and those of the other sites stay", async function () {
+    var names = ["contact-card-builder-old-test", "pdf-image-toolbox-test", "contact-card-test"];
+    var left = async function () {
+      var all = await caches.keys();
+      return names.filter(function (name) { return all.includes(name); });
+    };
+    try {
+      for (var name of names) await caches.open(name);
+      assertEqual(await left(), names);
+      await removeOld();
+      assertEqual(await left(), ["pdf-image-toolbox-test", "contact-card-test"]);
+    } finally {
+      for (var made of names) await caches.delete(made);
+    }
+  });
+  serverTest("the browser installs sw.js, and a page then gets the files from the copy", async function () {
+    // Only for the docs folder, so that it doesn't take over this page.
+    var registration = await navigator.serviceWorker.register("sw.js", { scope: "docs/" });
+    try {
+      var worker = registration.installing || registration.waiting || registration.active;
+      // It downloads all the files, which takes a while on a slow connection.
+      await until("the copy", function () { return ["activated", "redundant"].includes(worker.state); }, 60);
+      assertEqual(worker.state, "activated");
+      var copy = await caches.open(CACHE);
+      assertEqual((await copy.keys()).map(function (request) { return fileFor(request.url); }).sort(),
+                  FILES.slice().sort());
+
+      // A mark in the copy shows where an answer came from.
+      await copy.put("app.js", new Response("from the copy"));
+      await inFrame("docs/screenshot.png", async function (page) {
+        var get = async function (file) { return (await page.fetch(new URL(file, location.href))).text(); };
+        assertEqual(await get("app.js"), "from the copy");
+        assertTrue((await get("tests.html")).includes("<title>"), "tests.html comes from the server");
+      });
+    } finally {
+      await registration.unregister();
+      await caches.delete(CACHE);
+    }
+  });
+  serverTest("the installed app has the app's name in both languages, and icons of the right size", async function () {
+    var manifest = JSON.parse(await readText("manifest.webmanifest"));
+    assertEqual([manifest.name, manifest.name_localized.ar.value], [CC.I18N.en.appTitle, CC.I18N.ar.appTitle]);
+    for (var icon of manifest.icons) {
+      var image = new Image();
+      image.src = icon.src;
+      await image.decode();
+      assertEqual(image.naturalWidth + "x" + image.naturalHeight, icon.sizes, icon.src);
+    }
+  });
+  serverTest("a new version is only offered while a reload loses nothing", async function () {
+    await keepingStorage(async function () {
+      localStorage.removeItem("ccb-form");
+      await inFrame("index.html", function (app) {
+        var safe = app.ContactCard.reloadIsSafe;
+        assertTrue(safe(), "nothing typed");
+        typeInto(app, "name", "Robin Doe");
+        assertTrue(safe(), "typed and saved");
+
+        // As when another tab saved its own form.
+        localStorage.setItem("ccb-form", JSON.stringify({ name: "Someone Else" }));
+        assertFalse(safe(), "typed, but another form is saved");
+
+        // As when the browser blocks storage.
+        localStorage.removeItem("ccb-form");
+        app.Storage.prototype.setItem = function () { throw new Error("blocked"); };
+        app.Storage.prototype.getItem = app.Storage.prototype.setItem;
+        typeInto(app, "name", "Robin");
+        assertFalse(safe(), "typed, storage blocked");
+        typeInto(app, "name", "");
+        assertTrue(safe(), "nothing typed, storage blocked");
+      });
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // 4. Run everything and show the results.
   // ---------------------------------------------------------------------------
@@ -647,22 +830,33 @@
     return node;
   }
 
-  function run() {
-    var passed = 0, failed = 0;
+  async function run() {
+    var passed = 0, failed = 0, skipped = 0;
     var out = document.getElementById("results");
 
-    groups.forEach(function (g) {
+    for (var g of groups) {
       var section = el("section");
       section.appendChild(el("h2", null, g.name));
       var list = el("ul");
-      g.tests.forEach(function (tc) {
-        var item = el("li", "pass");
-        var mark = el("span", "mark", "PASS");
+      section.appendChild(list);
+      out.appendChild(section);
+      for (var tc of g.tests) {
+        var item = el("li");
+        var mark = el("span", "mark", "…");
         item.appendChild(mark);
         item.appendChild(document.createTextNode(" " + tc.name));
+        list.appendChild(item);
+        if (tc.needsServer && !ON_SERVER) {
+          skipped++;
+          item.className = "skip";
+          mark.textContent = "SKIP";
+          continue;
+        }
         try {
-          tc.fn();
+          await tc.fn();
           passed++;
+          item.className = "pass";
+          mark.textContent = "PASS";
         } catch (err) {
           failed++;
           item.className = "fail";
@@ -670,16 +864,16 @@
           item.appendChild(el("pre", null, err && err.message ? err.message : String(err)));
           if (window.console) console.error("FAIL: " + tc.name, err);
         }
-        list.appendChild(item);
-      });
-      section.appendChild(list);
-      out.appendChild(section);
-    });
+      }
+    }
 
     var summary = document.getElementById("summary");
     summary.textContent = failed
       ? failed + " failed, " + passed + " passed"
       : "All " + passed + " tests passed";
+    if (skipped) {
+      summary.textContent += ". " + skipped + " skipped: they need a server (see the top of tests.js)";
+    }
     summary.className = failed ? "fail" : "pass";
     document.title = (failed ? "✘ " : "✔ ") + "Contact Card Builder tests";
   }
@@ -690,5 +884,5 @@
     document.getElementById("summary").className = "fail";
     return;
   }
-  run();
+  await run();
 })();

@@ -1,0 +1,22 @@
+{
+  "name": "Contact Card Builder",
+  "name_localized": { "ar": { "value": "منشئ بطاقة التواصل", "dir": "rtl" } },
+  "short_name": "Contact Card",
+  "short_name_localized": { "ar": { "value": "بطاقة التواصل", "dir": "rtl" } },
+  "description": "Make a print-ready business card, QR code, and contact file. Your details never leave this device.",
+  "description_localized": {
+    "ar": { "value": "أنشئ بطاقة عمل جاهزة للطباعة ورمز QR وملف جهة اتصال. بياناتك بأمان ولا تغادر هذا الجهاز.", "dir": "rtl" }
+  },
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#dde1e5",
+  "theme_color": "#dde1e5",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

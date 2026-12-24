@@ -19,7 +19,7 @@
      5. Stage: brand, language toggle
      6. Proof: card, crop marks, rulers
      7. Ticket: form groups and fields
-     8. Repeatable rows (phones / links) + checkbox + clear form
+     8. Repeatable rows (phones / links) + checkbox + end of the form
      9. Accent swatches
     10. Segmented toggle, card warning, primary button
     11. RTL adjustments
@@ -515,13 +515,14 @@ select:focus-visible {
   border-color: var(--focus);
 }
 
-/* The arrow is a small inline SVG in a mid grey that reads on both light and
-   dark fields; it moves to the other side under RTL (section 11). */
+/* The arrow is a small file, not a data: address, because the security policy in
+   index.html only allows images from this site. It moves to the other side
+   under RTL (section 11). */
 select {
   appearance: none;
   cursor: pointer;
   padding-inline-end: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23808a96' stroke-width='1.6' d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("icons/select-arrow.svg");
   background-repeat: no-repeat;
   background-size: 12px 8px;
   background-position: right 0.85rem center;
@@ -647,6 +648,18 @@ select.is-invalid {
 /* With the note hidden, the button still sits at the end. */
 .form-memory .btn-text {
   margin-inline-start: auto;
+}
+
+/* Below that, in the same small type: what the app promises, a new version
+   when there is one, and installing (offline.js). */
+.form-about {
+  padding-bottom: 0.5rem;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.form-about .btn-text {
+  font-size: inherit;
 }
 
 /* Checkbox with a label and a one-line hint underneath. */
