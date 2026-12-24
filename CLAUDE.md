@@ -2,11 +2,16 @@
 
 Guidance for working in this repo. Read this first.
 
-> **Status (2026-12-24): finished and live.** Version 1.1 is in the works: installable and
-> offline, more private, and with releases. After it, the expected reason to come back is
-> a **real test print** that shows something to fix (see
-> [Fixing print issues](#fixing-print-issues)). Roadmap items 6 and 7 are on hold: don't
-> start them unless the maintainer asks.
+> **Status (2026-12-24): finished and live.** Version 1.1 made the app installable and
+> usable offline, more private, and gave it releases (see
+> [Offline and install](#offline-and-install), [Privacy](#privacy) and
+> [Releases](#releases)). It was tested on a Linux laptop, in Brave 159 and Firefox 162.
+> Still open before the tag `v1.1.0`: a check on a phone, and a review of the new Arabic
+> texts, both by the maintainer.
+>
+> After that, the expected reason to come back is a **real test print** that shows
+> something to fix (see [Fixing print issues](#fixing-print-issues)). Roadmap items 6 and
+> 7 are on hold: don't start them unless the maintainer asks.
 >
 > How the card got to where it is:
 >
@@ -53,7 +58,12 @@ draw that list — so what you see is what prints.
 - **Browser-only.** No backend, no server code, no database.
 - **No build step, no bundler, no Node toolchain.** You never need `npm install`
   to run or ship this. Open `index.html` and it works.
-- **Hostable free on GitHub Pages** as plain static files.
+- **Hostable free on GitHub Pages** as plain static files, with relative paths only.
+- **What is typed never leaves the device.** No requests to other sites, no tracking, no
+  sign-up. The browser enforces it (see [Privacy](#privacy)).
+- **Works offline**: after the first visit to the site, and opened from disk.
+- **Never claim that something works before it was tested**, in the README, the app or a
+  commit message.
 - Third-party libraries are **vendored** into `lib/` (committed, served by Pages),
   not loaded from a CDN. See `lib/README.md`.
 
@@ -62,7 +72,10 @@ draw that list — so what you see is what prints.
 - Plain **HTML / CSS / JS**. No framework. **2-space indentation.**
 - **Classic `<script>` tags** (not ES modules), so the app also works when opened
   directly via `file://`. Libraries load **before** `app.js`.
-- App logic lives in `app.js`; styles in `style.css`; markup in `index.html`.
+- App logic lives in `app.js`; styles in `style.css`; markup in `index.html`. No `style="…"`
+  and no scripts in the markup: the security policy blocks them.
+- **After any change to the app's files, update `VERSION` in `sw.js`** (see
+  [Offline and install](#offline-and-install)); `tests.html` says what to write.
 - Vendored libs are **pinned to a version** and documented in `lib/README.md`.
 - **vCard for max import compatibility:** plain `TEL` lines (mirrors the original
   Python script). The QR encodes the exact vCard string.
@@ -90,6 +103,9 @@ rules, which win on conflict:
 - **Bilingual + RTL.** Every layout must work in English and Arabic: use logical
   properties (`inline-start/end`, `margin-inline-*`), never hard-coded left/right, and
   add any new UI text to both languages in the i18n table in `app.js`.
+- **The brand purple `#6a35c9` is in two places only**: the icon for installing
+  (`icons/`), and the "Purple" chip, which is the default card color (`DEFAULT_ACCENT`).
+  Until version 1.1 that chip was `#732da0`; a card that was saved with it keeps it.
 - **The accent color is user-editable** — the UI must look right with any accent, so
   don't build the palette around the default purple.
 - Quality floor: responsive to phone width, visible keyboard focus,
@@ -102,9 +118,13 @@ rules, which win on conflict:
 index.html     # markup; loads style.css, then vendored libs, then app.js
 style.css      # all styles
 app.js         # all app logic (vCard, QR, PDF, i18n, live preview)
+sw.js          # the service worker: keeps a copy of the app for offline use
+offline.js     # the page's side of it: offers a new version, and the install button
+manifest.webmanifest  # name, icons and colors for installing
+icons/         # icons for installing, made from icon.svg; select-arrow.svg for style.css
 tests.html     # dev page: open in a browser to run tests.js against app.js
-tests.js       # tiny test runner + tests (uses window.ContactCard)
-favicon.svg    # tab icon (the header logo on a pixel grid); apple-touch-icon.png for phones
+tests.js       # tiny test runner + tests (uses window.ContactCard, and sw.js)
+favicon.svg    # tab icon (the header logo on a pixel grid)
 lib/           # vendored third-party libs (qrcode-generator, jsPDF, Amiri + Arimo + Readex Pro fonts) + README
 docs/          # README assets (screenshot.png)
 README.md      # user-facing intro, usage, local run, deploy
@@ -115,8 +135,8 @@ LICENSE        # MIT
 
 The original build (v1: scaffold → form → vCard → QR → PDF → downloads → polish →
 GitHub Pages) shipped first; see git history. A second round was planned on 2026-11-16.
-Steps 1–5 shipped; **6 and 7 are on hold** (since 2026-11-17), and step 8 is being built
-now (2026-12-24).
+Steps 1–5 shipped then, and step 8 in version 1.1 (2026-12-24); **6 and 7 are on hold**
+(since 2026-11-17).
 
 1. ✅ **Remember the form between visits** — the whole form is saved to
    `localStorage` and restored on load (same try/catch pattern as the saved language;
@@ -154,11 +174,13 @@ now (2026-12-24).
      front's. The UI language decides the front's, so the language toggle swaps each
      filled pair and known labels (`swapCardLanguages()`).
 
-**In progress (since 2026-12-24):**
+**Shipped out of order, in version 1.1 (2026-12-24):**
 
-8. *Work offline on GitHub Pages, and be installable* (manifest + service worker). It was rated low value on 2026-11-17, because `file://` already works
-   offline and a service worker can keep serving old versions after a push. The maintainer
-   asked for it on 2026-12-24.
+8. ✅ **Work offline on GitHub Pages, and be installable** — manifest + service worker. It
+   was rated low value on 2026-11-17, because `file://` already works offline and a service
+   worker can keep serving old versions after a push. The maintainer asked for it anyway,
+   and the second worry is handled: a new version is offered as soon as it's ready. See
+   [Offline and install](#offline-and-install).
 
 **On hold (2026-11-17) — start only if the maintainer asks:**
 
@@ -180,6 +202,55 @@ now (2026-12-24).
   `setTextColor`), keeping the accent RGB.
 - *Bleed / crop marks on the one-card PDF* — keeps the PDF exactly card-sized. Revisit
   only if a print shop asks for bleed, and then as an option.
+
+## Offline and install
+
+`sw.js` is a small hand-written service worker, with no library. It saves every file in
+`FILES` and answers from that copy first.
+
+- **After changing any file of the app, change `VERSION` in `sw.js`**, or people keep the
+  old version. It's a fingerprint of the files: `tests.html` fails when it's wrong, and says
+  what to write. A new file goes into `FILES` too; a test checks that nothing is missing.
+- **A complete copy or none.** The service worker checks the fingerprint before it saves,
+  because GitHub Pages can still give some old files for a few minutes after a push. Then it
+  tries again on the next visit.
+- It reads each file as soon as it arrives. Asking for all of them first and reading later
+  got stuck in Brave with a server that sends `Cache-Control: no-store`: the unread answers
+  kept all connections busy.
+- **A new version is offered at the end of the form** ("Reload"), only while a reload loses
+  nothing (`reloadIsSafe()` in `app.js`): the saved form is the one on the screen, or nothing
+  was filled in. So with storage blocked, it isn't offered while something is typed.
+  Otherwise the new version starts once the app was closed everywhere.
+- **The origin is shared** with the other sites on haythamkhalil.dev. Every cache starts with
+  `contact-card-builder-`, and only those are ever deleted. Read with `caches.open(name)` and
+  then `match()`; a plain `caches.match()` searches the other sites' copies too. The storage
+  keys are `ccb-form` and `ccb-lang`. Never call `localStorage.clear()`.
+- The install button only shows in browsers that tell the page it can be installed
+  (Chromium). In others it's in their menu. Arabic names in the manifest (`name_localized`)
+  follow the browser's language, not the switch on the page.
+- `theme-color` in `index.html` applies to the installed app only, so a normal browser tab
+  looks as before.
+- `icons/icon.svg` says how the PNG icons are made from it.
+- From disk, Chromium's console says that the manifest was blocked. That changes nothing.
+
+## Privacy
+
+- **The security policy** in `index.html` makes the browser block all requests to other sites,
+  and all sending (`connect-src 'none'`). Keep it strict. If a feature needs more, add only
+  that one source. jsPDF has code that can load a script from a CDN for functions this app
+  doesn't use; the policy would block that too.
+- **The PDF says nothing about how it was made.** jsPDF writes its name and version, and the
+  exact time with the time zone. It has no setting for that, so `pdfBlob()` overwrites both
+  entries with spaces, which keeps all positions in the file right. A test fails if a new
+  version of jsPDF writes them differently.
+- **Never read a result from a canvas.** The QR `.png` used to come from one. Measured on
+  2026-12-24: Brave changed 260 of 324,900 pixels by 1 of 255, and Firefox with
+  `privacy.resistFingerprinting` changed all of them, so that code could not be scanned.
+  `qrPng()` writes the file from the QR's squares instead.
+- File names still have the local time in them (`fileTimestamp()`), on purpose: they stay
+  unique and in order.
+- The promise is said in small, quiet text: in the tagline, and at the end of the form. On
+  phones only the second sentence of the tagline shows.
 
 ## The front's layout
 
@@ -272,8 +343,38 @@ and from the working tree, then compare the bytes, ignoring the `/CreationDate` 
 `/ID` lines. (A font change alters every PDF's bytes; then compare the
 `layoutCard()` output instead: every position, size and `fits` flag.)
 
-## How to run locally
+## Running and testing
 
-Just open `index.html` in a browser (double-click works). For a closer-to-production
-check you can serve the folder over http, e.g. `python -m http.server`, then visit
-the printed URL.
+Just open `index.html` in a browser (double-click works). `tests.html` works that way too,
+but shows the tests that need a server as skipped. To run all of them, serve the folder:
+
+```
+python3 -m http.server 8010
+```
+
+- **`http://localhost:8010/tests.html`** runs everything. Port 8010 is this project's own,
+  because each address with its port has its own storage and offline copy.
+- **`http://localhost:8010` makes no offline copy**, so that changes show at once.
+  **`http://127.0.0.1:8010` makes one**, like the live site: use it to test that part.
+- Run the tests in a Chromium browser and in Firefox. Before a release, also check by hand
+  or by script: the app with the server switched off, in both languages; the update from the
+  version before; and `exiftool` on every kind of download.
+
+## Releases
+
+Versions are git tags on `main`. A push to `main` updates the live site, so the tag comes
+last:
+
+1. All tests pass in both browsers, and `VERSION` in `sw.js` is right.
+2. Update the README (and its screenshot, if the app looks different) and the status above.
+3. Push `main`, then check on the live site that the new version arrived and works.
+4. Once the maintainer has checked it on a phone, and reviewed any new Arabic texts:
+   `git tag v1.2.0 && git push origin v1.2.0`.
+5. On GitHub: Releases → Draft a new release → choose the tag, and paste short notes for
+   people who use the app: what is new, not how it was built.
+
+New things people can use raise the middle number (1.2.0), and fixes the last one (1.1.1).
+
+- `v1.0.0`: the app as finished on 2026-12-24, before offline use. Commit "docs: update
+  README and LICENSE".
+- `v1.1.0`: offline, installable, more private.

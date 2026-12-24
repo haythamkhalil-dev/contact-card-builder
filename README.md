@@ -1,8 +1,9 @@
 # Contact Card Builder
 
 Generate a **print-ready PDF business card**, a **QR code**, and a **`.vcf` contact
-file** — entirely in your browser. No backend, no signup, no install. Fill in a short
-form, pick a card size, and download.
+file** — entirely in your browser. Your details never leave your device: no backend, no
+sign-up, no tracking. Fill in a short form, pick a card size, and download. It works
+without internet too.
 
 **▶ Try it live: https://haythamkhalil.dev/contact-card-builder/**
 
@@ -44,6 +45,10 @@ form, pick a card size, and download.
   the exact shade matters.
 - **Remembers your details** between visits. They're saved only in your browser
   (`localStorage`), never sent anywhere; **Clear form** wipes them.
+- **Works offline** after the first visit, and can be **installed** like an app.
+- **Private by design**: a strict security policy makes the browser itself block every
+  request to another site, and the files say nothing about the program, the time or the
+  time zone they were made in.
 - **Light and dark mode** that follow your system setting (the card always stays white,
   as it prints), plus light inline **validation**.
 
@@ -65,6 +70,11 @@ The `.vcf` is the source of truth; the QR encodes the exact same vCard text, usi
   draw from that one layout, in the same embedded fonts (Arimo for Latin, Amiri for
   Arabic), so the preview shows exactly how everything will fit on the printed card.
 
+- After the first visit, a service worker keeps a copy of the app, so it opens without
+  internet. When there is a new version, it says so at the end of the form.
+- To install it, press "Install as an app" at the end of the form. If your browser doesn't
+  show that, look for "Install" or "Add to Home screen" in its menu.
+
 ## Run it locally
 
 Clone or download the repo, then **open `index.html` in your browser** — that's it
@@ -73,18 +83,23 @@ Clone or download the repo, then **open `index.html` in your browser** — that'
 For a closer-to-production check, serve the folder over http:
 
 ```sh
-python -m http.server
+python3 -m http.server 8010
 ```
 
-…then open the URL it prints.
+…then open `http://localhost:8010`. (The offline copy is only made at
+`http://127.0.0.1:8010`, so that your changes show right away at the other address.)
 
 ## Run the tests
 
 Open **`tests.html`** in your browser (again, double-clicking works). It checks the
-vCard text, link and Arabic handling, whether cards fit and their QR scans, and the
-download file names, then lists each test as PASS or FAIL. Nothing to install: the
-tests live in `tests.js` and call the app through `window.ContactCard`. Reload the page
-after changing `app.js` to run them again.
+vCard text, link and Arabic handling, whether cards fit and their QR scans, and what is
+in the downloaded files, then lists each test as PASS or FAIL. Nothing to install: the
+tests live in `tests.js` and call the app through `window.ContactCard`. The tests for
+offline use and the security policy need a server, so they show as SKIP when the page is
+opened from disk. Serve the folder as above to run them too.
+
+After changing a file of the app, one test fails on purpose and tells you the new version
+to write in `sw.js`. Without it, visitors would keep their old offline copy.
 
 ## Deploy your own (GitHub Pages — free)
 
@@ -105,9 +120,13 @@ Every push to `main` redeploys automatically.
 index.html   # markup; loads style.css, then the vendored libs, then app.js
 style.css    # all styles
 app.js       # all app logic (vCard, QR, PDF, preview, validation)
+sw.js        # service worker: keeps a copy of the app for offline use
+offline.js   # offers a new version, and the install button
+manifest.webmanifest  # name, icons and colors for installing
+icons/       # icons for installing
 tests.html   # open in a browser to run the tests in tests.js
 tests.js     # a tiny test runner + the tests
-favicon.svg  # browser tab icon (apple-touch-icon.png for phone home screens)
+favicon.svg  # browser tab icon
 lib/         # vendored libraries (qrcode-generator, jsPDF, Amiri + Arimo + Readex Pro fonts) + notes
 docs/        # README assets (screenshot)
 ```
