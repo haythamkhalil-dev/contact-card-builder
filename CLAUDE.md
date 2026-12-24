@@ -2,33 +2,25 @@
 
 Guidance for working in this repo. Read this first.
 
-> **Status (2026-11-17): finished and on hold.** The live site is complete. The
-> maintainer doesn't plan new features; the expected reason to come back is a
-> **real test print** that shows something to fix (see
-> [Fixing print issues](#fixing-print-issues)). Don't start the on-hold roadmap
-> items (6–8) unless the maintainer asks.
+> **Status (2026-12-24): finished and live.** Version 1.1 is in the works: installable and
+> offline, more private, and with releases. After it, the expected reason to come back is
+> a **real test print** that shows something to fix (see
+> [Fixing print issues](#fixing-print-issues)). Roadmap items 6 and 7 are on hold: don't
+> start them unless the maintainer asks.
 >
-> **2026-11-26: pre-print review.** Before any printer was available, two sample PDFs
-> were reviewed for print. That led to three fixes (see
-> [Fixing print issues](#fixing-print-issues)): the card's Latin font is now the
-> embedded Arimo (names like "Łukasz" used to print as garbage), the small print is
-> larger and darker, and Arabic text is drawn 25% larger. Colours stay RGB on purpose.
+> How the card got to where it is:
 >
-> **2026-12-01/02: first real test prints** (by testers far from the maintainer). The
-> A4 full sheet of EU cards prints at the right size; nothing needed fixing. Details
-> and what is still untested: [Fixing print issues](#fixing-print-issues).
->
-> **2026-12-09: front redesign** (asked for by the maintainer, picked from mockups): a
-> bigger name, phone numbers in one column, a short thick divider, and a front QR that
-> grows into whatever room the text leaves. See [The front's layout](#the-fronts-layout).
-> Rejected in the mockups: a pale accent panel behind the QR (prints as dots on cheap
-> printers; the room is better spent on a bigger QR) and accent markers before each
-> contact line (they narrow every line).
->
-> **2026-12-10: priorities.** The maintainer approved the redesign before any print of
-> it (it's live). **Printing at home (the full sheet) comes first.** The back side is
-> low priority: it's awkward to print at home, and a print shop does its own layout
-> work anyway. Keep it working, but don't spend effort on it unless asked.
+> - **2026-11-26: pre-print review** of two sample PDFs. The card's Latin font is now the
+>   embedded Arimo (names like "Łukasz" used to print as garbage), the small print is
+>   larger and darker, and Arabic text is drawn 25% larger. Colours stay RGB on purpose.
+> - **2026-12-01/02: first real test prints.** The A4 full sheet of EU cards prints at the
+>   right size. Details and what is still untested:
+>   [Fixing print issues](#fixing-print-issues).
+> - **2026-12-09: front redesign**: a bigger name, phone numbers in one column, a short
+>   thick divider, and a front QR that grows into whatever room the text leaves. See
+>   [The front's layout](#the-fronts-layout). Rejected in the mockups: a pale accent panel
+>   behind the QR (prints as dots on cheap printers; the room is better spent on a bigger
+>   QR) and accent markers before each contact line (they narrow every line).
 
 ## What this is
 
@@ -81,10 +73,9 @@ draw that list — so what you see is what prints.
 
 ## Design work
 
-For any visual / UI change, load the project skill **`frontend-design`**
-(`.claude/skills/frontend-design/`, vendored unmodified from
-[anthropics/skills](https://github.com/anthropics/skills), Apache-2.0). Its guidance
-applies within these project rules, which win on conflict:
+For any visual / UI change, load the **`frontend-design`** skill (Anthropic's plugin for
+Claude Code; the repo has no copy of it). Its guidance applies within these project
+rules, which win on conflict:
 
 - **The card preview must keep matching the PDF.** Change the card only in
   `layoutCard()` in `app.js`; both the PDF and the preview draw from it. Restyle the
@@ -116,7 +107,6 @@ tests.js       # tiny test runner + tests (uses window.ContactCard)
 favicon.svg    # tab icon (the header logo on a pixel grid); apple-touch-icon.png for phones
 lib/           # vendored third-party libs (qrcode-generator, jsPDF, Amiri + Arimo + Readex Pro fonts) + README
 docs/          # README assets (screenshot.png)
-.claude/skills/ # project skills for Claude Code (frontend-design)
 README.md      # user-facing intro, usage, local run, deploy
 LICENSE        # MIT
 ```
@@ -124,9 +114,9 @@ LICENSE        # MIT
 ## Roadmap (one commit per step)
 
 The original build (v1: scaffold → form → vCard → QR → PDF → downloads → polish →
-GitHub Pages) shipped first; see git history. A second round was agreed with the
-maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer,
-2026-11-17).
+GitHub Pages) shipped first; see git history. A second round was planned on 2026-11-16.
+Steps 1–5 shipped; **6 and 7 are on hold** (since 2026-11-17), and step 8 is being built
+now (2026-12-24).
 
 1. ✅ **Remember the form between visits** — the whole form is saved to
    `localStorage` and restored on load (same try/catch pattern as the saved language;
@@ -150,14 +140,12 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
    (`back: "none" | "qr" | "other"`, saved with the form) adds a second PDF page.
    `layoutCard(data, lang, qr, "back")` lays it out; `hasBack()` gates page 2, the
    preview's Front/Back switch (it flips the card) and the `card-2-sided_…` file name.
-   The full sheet stays front-only (duplex alignment can't be verified without a
-   printer). With the back blank, every PDF is byte-identical to before.
+   The full sheet stays front-only (duplex alignment would have to be tested on real
+   printers first). With the back blank, every PDF is byte-identical to before.
    - *Large QR* (`layoutBack()`): centered QR, accent bar on the far edge (a card turns
      over like a page). Since the 2026-12-09 redesign, the front's QR can be as big as
-     this one. The back's is bigger only when a long line shrinks the front's. Kept for
-     now; the maintainer may remove this option later (the back side is low priority,
-     see the 2026-12-10 status note).
-   - *Card in the other language* (maintainer's spec, 2026-11-17): 3 optional fields
+     this one. The back's is bigger only when a long line shrinks the front's.
+   - *Card in the other language* (2026-11-17): 3 optional fields
      (name / title / company in the other language; empty → the front's text). Phone
      labels are translated through `PHONE_LABELS` pairs; custom ones print as
      "Phone"/"هاتف" unless already in the back's script. The back gets **its own QR**
@@ -165,6 +153,12 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
      the contact in the back's language; the `.vcf` and QR `.png` downloads stay the
      front's. The UI language decides the front's, so the language toggle swaps each
      filled pair and known labels (`swapCardLanguages()`).
+
+**In progress (since 2026-12-24):**
+
+8. *Work offline on GitHub Pages, and be installable* (manifest + service worker). It was rated low value on 2026-11-17, because `file://` already works
+   offline and a service worker can keep serving old versions after a push. The maintainer
+   asked for it on 2026-12-24.
 
 **On hold (2026-11-17) — start only if the maintainer asks:**
 
@@ -175,9 +169,6 @@ maintainer on 2026-11-16. Steps 1–5 shipped; **6–8 are on hold** (maintainer
    key, so a full storage quota can't stop the form from being saved.
 7. *More UI languages* via the i18n table, plus a short `CONTRIBUTING.md`. A new
    right-to-left script would also need a vendored card font (as Amiri is for Arabic).
-8. *Work offline on GitHub Pages* (manifest + service worker). Judged low value: the
-   app needs nothing from the network once loaded, and `file://` already works
-   offline. A service worker would also keep serving old versions after a push.
 
 **Decided against (don't re-propose without a new reason):**
 - *Import a `.vcf` into the form* — step 1 covers the need; not worth the complexity.
@@ -215,7 +206,7 @@ covers each rule ("The front's QR, name and phone column").
 
 ## Fixing print issues
 
-**Test prints so far** (both by testers far from the maintainer, who has no printer):
+**Test prints so far:**
 
 - *2026-12-01, A4 full sheet, EU cards, 100% scaling, low-quality printer and paper:*
   height measured 55 mm, but width 86 mm instead of 85. The PDF was checked and is
@@ -227,8 +218,8 @@ covers each rule ("The front's QR, name and phone column").
   (85.6 × 54 mm) against a printed card.
 - *2026-12-02, A4 full sheet, EU cards, Arabic card:* the tester reported the size
   accurate and everything good. **Confirmed: the A4 / EU full sheet prints correctly.**
-- *2026-12-04, photo of a cut colour print:* the maintainer found the 4 pt accent bar
-  too thin and dull, so it is now 8 pt (~2.8 mm, `ACCENT_BAR_WIDTH`), front and back.
+- *2026-12-04, photo of a cut colour print:* the 4 pt accent bar looked too thin and
+  dull, so it is now 8 pt (~2.8 mm, `ACCENT_BAR_WIDTH`), front and back.
   Nothing else moved: text still starts 18 pt from the edge (10 pt clear of the bar),
   and the sheet's 2 mm bleed, column gap and cut marks are unchanged (the bleed strip
   widens with the bar on its own).
@@ -241,7 +232,7 @@ the bigger QR scan easily, and is there still clear white between it and the cut
 (at its biggest it reaches the 14 pt margin)? Try an Arabic card too.
 
 Still never printed: the **US card on Letter**, the **one-card PDF at a print shop**
-(including the back side, low priority), and a QR scan from paper compared at the US
+(including the back side), and a QR scan from paper compared at the US
 vs EU module sizes (see *QR scan* below). When one of those is printed, check:
 
 - **Full sheet** (Letter / A4, 10 cards): printed at "Actual size" (100%)? A card

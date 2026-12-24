@@ -1,21 +1,24 @@
-# =============================================================================
-#  This is a no-build, browser-only project. The vendored libraries in lib/
-#  are committed on purpose, so lib/ is NOT ignored.
-# =============================================================================
+# No build step: the libraries in lib/ are committed on purpose, so lib/ is NOT ignored.
 
-# OS cruft
+# OS files
 .DS_Store
 Thumbs.db
 Desktop.ini
 
-# Editor / IDE
+# Editors
 .vscode/
 .idea/
 *.swp
 *~
 
-# Logs / misc
+# Private notes and personal settings: never commit these
+CLAUDE.local.md
+*.local.*
+private/
+.claude/
+
+# Logs
 *.log
 
-# Node is not used to run or ship this app; ignore it if it ever sneaks in.
+# Node isn't used to run or publish this; ignore it if it sneaks in.
 node_modules/
