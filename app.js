@@ -20,7 +20,8 @@
   var I18N = {
     en: {
       appTitle: "Contact Card Builder",
-      tagline: "Make a print-ready business card, QR code, and contact file — all in your browser.",
+      tagline: "Make a print-ready business card, QR code, and contact file.",
+      promise: "Your details never leave this device.",
       formHeading: "Your details",
       legendIdentity: "Identity",
       labelName: "Full name",
@@ -114,7 +115,8 @@
       cardUnprintable: "The card can't print these characters: {chars}. It prints Latin and Arabic letters. The QR code and contact file keep them.",
       btnClearForm: "Clear form",
       confirmClearForm: "Clear the form? This also deletes the details saved in this browser.",
-      // The end of the form (offline.js shows these when they apply).
+      // The end of the form (offline.js shows all but the first when they apply).
+      noTracking: "No sign-up, no tracking, no ads.",
       offlineReady: "Works without internet too.",
       newVersion: "A new version is ready.",
       reload: "Reload",
@@ -122,7 +124,8 @@
     },
     ar: {
       appTitle: "منشئ بطاقة التواصل",
-      tagline: "أنشئ بطاقة عمل جاهزة للطباعة ورمز QR وملف جهة اتصال — من متصفحك مباشرة.",
+      tagline: "أنشئ بطاقة عمل جاهزة للطباعة ورمز QR وملف جهة اتصال.",
+      promise: "بياناتك بأمان ولا تغادر هذا الجهاز.",
       formHeading: "بياناتك",
       legendIdentity: "الهوية",
       labelName: "الاسم الكامل",
@@ -204,6 +207,7 @@
       cardUnprintable: "لا يمكن طباعة هذه الحروف على البطاقة: {chars}. تُطبع الحروف العربية واللاتينية فقط، ويحتفظ بها رمز QR وملف جهة الاتصال.",
       btnClearForm: "مسح النموذج",
       confirmClearForm: "هل تريد مسح النموذج؟ سيؤدي ذلك أيضًا إلى حذف البيانات المحفوظة في هذا المتصفح.",
+      noTracking: "بلا تسجيل، ولا تتبّع، ولا إعلانات.",
       offlineReady: "يعمل أيضًا دون إنترنت.",
       newVersion: "يتوفر إصدار جديد.",
       reload: "إعادة التحميل",
@@ -388,7 +392,7 @@
 
   // ---------------------------------------------------------------------------
   // 3. QR code. Build a QR model from the vCard text (the same text the .vcf
-  //    holds, so scanning saves the contact), then draw it onto a canvas.
+  //    holds, so scanning saves the contact), and write it as a PNG file.
   //    Uses the vendored qrcode-generator library (global `qrcode`).
   // ---------------------------------------------------------------------------
 
@@ -414,34 +418,107 @@
     try { return buildQrModel(text); } catch (e) { return null; }
   }
 
-  // Draw the QR onto a fresh <canvas>. `scale` is px per module; `margin` is the
-  // quiet zone in modules (4 is the spec-recommended minimum for reliable scans).
-  function drawQrToCanvas(qr, opts) {
+  // The QR as a PNG file. `scale` is px per module; `margin` is the quiet zone
+  // in modules (4 is the spec-recommended minimum for reliable scans).
+  //
+  // It's written here byte by byte, not drawn on a <canvas> and read back:
+  // against tracking, Brave changes such pixels slightly, and Firefox with
+  // `resistFingerprinting` gives pure noise, a QR that no phone can read.
+  // Nothing but the picture is in the file. Returns a promise of a Blob.
+  function qrPng(qr, opts) {
     opts = opts || {};
     var scale = opts.scale || 10;
     var margin = opts.margin != null ? opts.margin : 4;
-    var dark = opts.dark || "#1c2230";
-    var light = opts.light || "#ffffff";
+    var dark = hexToRgb(opts.dark || CARD_INK);
+    var light = hexToRgb(opts.light || "#ffffff");
 
     var count = qr.getModuleCount();
     var size = (count + margin * 2) * scale;
 
-    var canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-
-    var ctx = canvas.getContext("2d");
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = dark;
-    for (var r = 0; r < count; r++) {
-      for (var c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) {
-          ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+    // One bit per pixel (0 = light, 1 = dark). Each row of pixels starts with
+    // a byte that names its filter: 0, none.
+    var rowBytes = 1 + Math.ceil(size / 8);
+    var pixels = new Uint8Array(rowBytes * size);
+    for (var y = 0; y < size; y++) {
+      var r = Math.floor(y / scale) - margin;
+      if (r < 0 || r >= count) continue;
+      for (var x = 0; x < size; x++) {
+        var c = Math.floor(x / scale) - margin;
+        if (c >= 0 && c < count && qr.isDark(r, c)) {
+          pixels[y * rowBytes + 1 + (x >> 3)] |= 128 >> (x & 7);
         }
       }
     }
-    return canvas;
+
+    // Size, then: 1 bit per pixel, colors from a list, and the usual 0, 0, 0.
+    var header = bigEndian(size).concat(bigEndian(size), [1, 3, 0, 0, 0]);
+    var colors = [light.r, light.g, light.b, dark.r, dark.g, dark.b];
+    return deflate(pixels).then(function (data) {
+      return new Blob([
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),   // "this is a PNG"
+        pngChunk("IHDR", header),
+        pngChunk("PLTE", colors),
+        pngChunk("IDAT", data),
+        pngChunk("IEND", []),
+      ], { type: "image/png" });
+    });
+  }
+
+  // A number as four bytes, the largest first, as PNG wants it.
+  function bigEndian(n) {
+    return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  }
+
+  // One part of a PNG file: length, name, contents, checksum.
+  function pngChunk(name, contents) {
+    var bytes = new Uint8Array(12 + contents.length);
+    bytes.set(bigEndian(contents.length), 0);
+    for (var i = 0; i < 4; i++) bytes[4 + i] = name.charCodeAt(i);
+    bytes.set(contents, 8);
+    bytes.set(bigEndian(crc32(bytes.subarray(4, 8 + contents.length))), 8 + contents.length);
+    return bytes;
+  }
+
+  function crc32(bytes) {
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (var bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // Pack bytes the way PNG needs (zlib). Browsers from before 2023 may not
+  // have CompressionStream; there the bytes go in as they are, which makes a
+  // larger file with the same picture.
+  function deflate(bytes) {
+    if (!window.CompressionStream) return Promise.resolve(zlibStored(bytes));
+    var packed = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
+    return new Response(packed).arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
+  }
+
+  // zlib without packing: blocks of up to 65,535 bytes, each with its length,
+  // and a checksum (Adler-32) at the end.
+  function zlibStored(bytes) {
+    var most = 65535;
+    var blocks = Math.ceil(bytes.length / most) || 1;
+    var out = new Uint8Array(2 + blocks * 5 + bytes.length + 4);
+    out.set([0x78, 0x01], 0);
+    var at = 2;
+    for (var i = 0; i < blocks; i++) {
+      var block = bytes.subarray(i * most, (i + 1) * most);
+      var n = block.length;
+      out.set([i === blocks - 1 ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255], at);
+      out.set(block, at + 5);
+      at += 5 + n;
+    }
+    var a = 1, b = 0;
+    for (var j = 0; j < bytes.length; j++) {
+      a = (a + bytes[j]) % 65521;
+      b = (b + a) % 65521;
+    }
+    out.set(bigEndian(((b << 16) | a) >>> 0), at);
+    return out;
   }
 
   // Can a phone scan the printed QR? What matters is how big one module (one
@@ -1021,6 +1098,25 @@
     return doc;
   }
 
+  // The finished PDF as a file, without what jsPDF writes in it about itself:
+  // the program with its version ("Producer") and the exact time with the time
+  // zone ("CreationDate"). Neither is of use on a card, and the time zone says
+  // roughly where it was made. jsPDF has no setting for this, so the two
+  // entries are overwritten with spaces. That keeps every byte after them in
+  // its place, which the PDF's own list of positions depends on.
+  function pdfBlob(doc) {
+    var bytes = new Uint8Array(doc.output("arraybuffer"));
+    // One character per byte. The entries come after the last stream, and
+    // before that is only the drawing and the fonts.
+    var text = new TextDecoder("latin1").decode(bytes);
+    var start = text.lastIndexOf("endstream");
+    ["Producer", "CreationDate"].forEach(function (name) {
+      var entry = new RegExp("/" + name + " \\([^()]*\\)").exec(text.slice(start));
+      if (entry) bytes.fill(32, start + entry.index, start + entry.index + entry[0].length);
+    });
+    return new Blob([bytes], { type: "application/pdf" });
+  }
+
   // Draw the same layout into the preview <svg>. Its viewBox is the card in
   // points, so the browser scales every coordinate uniformly — 1 pt in the PDF
   // is the same fraction of the card here.
@@ -1131,8 +1227,9 @@
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    // Revoke on the next tick so the download has a chance to start.
-    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+    // Kept for a while, so that slow phones have time to save it (jsPDF's own
+    // save() waits as long).
+    setTimeout(function () { URL.revokeObjectURL(url); }, 40000);
   }
 
   function downloadText(filename, text, mimeType) {
@@ -1738,17 +1835,13 @@
     // Same for the bilingual back's own QR.
     if (hasBack(data) && qrScanCheck(layoutCard(data, currentLang, qr, "back")) === "too-big") return;
 
-    var canvas = drawQrToCanvas(qr);
-
     // The PDF business card is always produced (QR drawn as vector squares):
     // one card or a full sheet, named by size and language (see pdfFileName).
-    buildPdf(data, qr).save(pdfFileName(data, currentLang, stamp));
+    downloadBlob(pdfFileName(data, currentLang, stamp), pdfBlob(buildPdf(data, qr)));
 
     // "All files" additionally downloads the QR .png and the .vcf.
     if (data.output === "all") {
-      canvas.toBlob(function (blob) {
-        downloadBlob("QR_" + stamp + ".png", blob);
-      }, "image/png");
+      qrPng(qr).then(function (blob) { downloadBlob("QR_" + stamp + ".png", blob); });
       downloadText("contact_" + stamp + ".vcf", vcard, "text/vcard;charset=utf-8");
     }
   }
@@ -1869,7 +1962,8 @@
     containsArabic: containsArabic,
     buildVCard: buildVCard,
     buildQrModel: buildQrModel,
-    drawQrToCanvas: drawQrToCanvas,
+    qrPng: qrPng,
+    zlibStored: zlibStored,
     layoutCard: layoutCard,
     hasBack: hasBack,
     translatePhoneLabel: translatePhoneLabel,
@@ -1877,6 +1971,7 @@
     missingGlyphs: missingGlyphs,
     layoutSheet: layoutSheet,
     buildPdf: buildPdf,
+    pdfBlob: pdfBlob,
     fileTimestamp: fileTimestamp,
     pdfFileName: pdfFileName,
     downloadText: downloadText,

@@ -733,6 +733,16 @@ select.is-invalid {
   outline-offset: 6px;
 }
 
+/* The same colors as the values in index.html (a test compares them). */
+.swatch--purple { --swatch: #732da0; }
+.swatch--navy { --swatch: #1d3557; }
+.swatch--blue { --swatch: #1f5fa8; }
+.swatch--teal { --swatch: #0e6b6b; }
+.swatch--green { --swatch: #2e6b34; }
+.swatch--crimson { --swatch: #9b1c2e; }
+.swatch--amber { --swatch: #9a5b00; }
+.swatch--graphite { --swatch: #3d434b; }
+
 /* The last chip opens the color picker. Until a custom color is chosen it
    shows a color wheel; after that it shows the chosen color. */
 .swatch--custom {
@@ -934,8 +944,12 @@ input[type="email"],
     margin-block-end: 2.5rem;
   }
 
-  .brand__tagline {
+  .brand__what {
     display: none;
+  }
+
+  .brand__tagline {
+    text-wrap: balance;   /* no single word on the second line */
   }
 
   .swatches {

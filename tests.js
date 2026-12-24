@@ -656,6 +656,90 @@
                 "card-sheet_EU-A4_AR_2026-11-14_10-32-05.pdf");
   });
 
+  group("The files say nothing but the card");
+
+  async function bytesOf(blob) { return new Uint8Array(await blob.arrayBuffer()); }
+  function asText(bytes) { return new TextDecoder("latin1").decode(bytes); }
+  function sampleQr() { return CC.buildQrModel(CC.buildVCard(sampleCard())); }
+
+  test("the PDF doesn't name its program or the time it was made; the rest is unchanged", async function () {
+    for (var overrides of [{}, { back: "other", otherName: "روبن دو" }, { sheet: true, size: "eu" }]) {
+      var doc = CC.buildPdf(sampleCard(overrides), sampleQr());
+      var before = asText(new Uint8Array(doc.output("arraybuffer")));
+      var after = asText(await bytesOf(CC.pdfBlob(doc)));
+      assertTrue(/\/Producer \(jsPDF/.test(before) && /\/CreationDate/.test(before), "jsPDF still writes both");
+      assertFalse(/jsPDF|Producer|CreationDate|ModDate|D:20/.test(after), "nothing left");
+      // Overwritten in place, so all positions in the file still fit.
+      assertEqual(after.length, before.length, "same length");
+      var blanked = before.replace(/\/(Producer|CreationDate) \([^()]*\)/g, function (entry) { return " ".repeat(entry.length); });
+      assertTrue(after === blanked, "only these two entries changed");
+    }
+  });
+
+  // Takes a PNG file apart: the names of its parts, and its unpacked pixels.
+  async function openPng(bytes) {
+    var names = [], packed = [], at = 8;
+    var view = new DataView(bytes.buffer);
+    while (at < bytes.length) {
+      var length = view.getUint32(at);
+      var name = asText(bytes.subarray(at + 4, at + 8));
+      names.push(name);
+      if (name === "IDAT") packed = bytes.slice(at + 8, at + 8 + length);
+      at += 12 + length;
+    }
+    return { names: names, width: view.getUint32(16), height: view.getUint32(20), pixels: await unpack(packed) };
+  }
+  async function unpack(bytes) {
+    return bytesOf(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).blob());
+  }
+
+  test("the QR .png has every square of the QR code, and nothing else in the file", async function () {
+    var qr = sampleQr();
+    var blob = await CC.qrPng(qr);
+    var png = await openPng(await bytesOf(blob));
+    var count = qr.getModuleCount();
+    var size = (count + 8) * 10;
+    assertEqual(blob.type, "image/png");
+    assertEqual(png.names, ["IHDR", "PLTE", "IDAT", "IEND"]);
+    assertEqual([png.width, png.height], [size, size]);
+    var rowBytes = 1 + Math.ceil(size / 8);
+    assertEqual(png.pixels.length, rowBytes * size);
+    var wrong = 0;
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        var r = Math.floor(y / 10) - 4, c = Math.floor(x / 10) - 4;
+        var dark = r >= 0 && c >= 0 && r < count && c < count && qr.isDark(r, c);
+        var bit = (png.pixels[y * rowBytes + 1 + (x >> 3)] >> (7 - (x & 7))) & 1;
+        if (bit !== (dark ? 1 : 0)) wrong++;
+      }
+    }
+    assertEqual(wrong, 0, "wrong pixels");
+  });
+  test("browsers can open the QR .png, also when it had to be made without packing", async function () {
+    var packing = window.CompressionStream;
+    try {
+      for (var way of [packing, undefined]) {
+        window.CompressionStream = way;
+        var url = URL.createObjectURL(await CC.qrPng(sampleQr()));
+        var image = new Image();
+        image.src = url;
+        await image.decode();
+        assertEqual(image.naturalWidth, (sampleQr().getModuleCount() + 8) * 10);
+        URL.revokeObjectURL(url);
+      }
+    } finally {
+      window.CompressionStream = packing;
+    }
+  });
+  test("bytes packed without compression come out the same, also in several blocks", async function () {
+    for (var length of [1, 65535, 65536, 150000]) {
+      var bytes = new Uint8Array(length).map(function (_, i) { return (i * 31 + (i >> 8)) & 255; });
+      var out = await unpack(CC.zlibStored(bytes));
+      assertEqual(out.length, length);
+      assertTrue(out.every(function (byte, i) { return byte === bytes[i]; }), length + " bytes");
+    }
+  });
+
   group("Texts");
 
   test("English and Arabic have the same texts, and none is empty", function () {
@@ -815,6 +899,63 @@
         assertFalse(safe(), "typed, storage blocked");
         typeInto(app, "name", "");
         assertTrue(safe(), "nothing typed, storage blocked");
+      });
+    });
+  });
+
+  group("Privacy and the security policy");
+
+  var OWN_CODE = ["index.html", "style.css", "app.js", "offline.js", "sw.js", "manifest.webmanifest"];
+
+  serverTest("no address of another site in the app's files", async function () {
+    var found = [];
+    for (var file of OWN_CODE) {
+      // The name of the SVG format looks like an address, but nothing is loaded from it.
+      var text = (await readText(file)).replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "");
+      (text.match(/(https?:|["'(])\/\/[a-z0-9-]+\.[a-z]+/gi) || []).forEach(function (url) { found.push(file + ": " + url); });
+    }
+    assertEqual(found, []);
+  });
+  serverTest("the security policy is strict, and nothing in the markup needs an exception", async function () {
+    var page = new DOMParser().parseFromString(await readText("index.html"), "text/html");
+    var policy = page.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+    assertTrue(policy.startsWith("default-src 'none';"), "nothing is allowed by default");
+    assertTrue(policy.includes("connect-src 'none'"), "no connections");
+    assertEqual(policy.match(/unsafe|https?:|data:|blob:|\*/g), null, "no exceptions");
+    assertEqual(page.querySelectorAll("[style], style, script:not([src])").length, 0, "inline styles or scripts");
+  });
+  serverTest("the browser blocks requests to other sites, and nothing of the app", async function () {
+    await keepingStorage(async function () {
+      await inFrame("index.html", async function (app) {
+        var blocked = [];
+        app.document.addEventListener("securitypolicyviolation", function (event) {
+          blocked.push(event.effectiveDirective);
+        });
+        typeInto(app, "name", "Robin Doe");
+        app.document.getElementById("lang-toggle").click();
+        app.document.getElementById("lang-toggle").click();
+        await app.document.fonts.ready;
+        assertEqual(blocked, [], "using the app");
+
+        app.fetch("https://example.invalid/").catch(function () {});
+        new app.Image().src = "https://example.invalid/pixel.png";
+        await until("two blocked requests", function () { return blocked.length === 2; }, 5);
+        assertEqual(blocked.sort(), ["connect-src", "img-src"]);
+      });
+    });
+  });
+  serverTest("the promise shows on a phone too", async function () {
+    await inFrame("index.html", function (app) {   // the frame is 390 px wide
+      var line = function (key) { return app.document.querySelector('[data-i18n="' + key + '"]').offsetHeight > 0; };
+      assertEqual([line("tagline"), line("promise"), line("noTracking")], [false, true, true]);
+    });
+  });
+  serverTest("each color chip shows the color it stands for", async function () {
+    await inFrame("index.html", function (app) {
+      var chips = app.document.querySelectorAll('input[name="accent-swatch"]');
+      assertEqual(chips.length, 8);
+      chips.forEach(function (chip) {
+        assertEqual(app.getComputedStyle(chip.parentNode).getPropertyValue("--swatch").trim(), chip.value);
       });
     });
   });
