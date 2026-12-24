@@ -950,6 +950,26 @@
       assertEqual([line("tagline"), line("promise"), line("noTracking")], [false, true, true]);
     });
   });
+  serverTest("a new card is purple, and a color that was saved earlier stays", async function () {
+    var accentOf = function (app) {
+      var chip = app.document.querySelector('input[name="accent-swatch"]:checked');
+      var custom = app.document.getElementById("swatch-custom").classList.contains("is-active");
+      return [app.ContactCard.readForm().accent, chip ? chip.value : null, custom];
+    };
+    await keepingStorage(async function () {
+      localStorage.removeItem("ccb-form");
+      await inFrame("index.html", function (app) {
+        assertEqual(accentOf(app), ["#6a35c9", "#6a35c9", false], "new");
+      });
+      // The purple of version 1.0. It isn't a chip anymore, so it shows as a custom color.
+      localStorage.setItem("ccb-form", JSON.stringify({ name: "Robin Doe", accent: "#732da0" }));
+      await inFrame("index.html", function (app) {
+        assertEqual(accentOf(app), ["#732da0", null, true], "saved");
+        typeInto(app, "title", "Designer");
+        assertEqual(JSON.parse(localStorage.getItem("ccb-form")).accent, "#732da0", "saved again");
+      });
+    });
+  });
   serverTest("each color chip shows the color it stands for", async function () {
     await inFrame("index.html", function (app) {
       var chips = app.document.querySelectorAll('input[name="accent-swatch"]');

@@ -323,7 +323,7 @@
       // Links always print on the card; this decides if they also go in the
       // vCard (and so the QR). Fewer URLs = a simpler QR for older scanners.
       linksInVCard: linksInQrEl ? linksInQrEl.checked : true,
-      accent: val("accent") || "#732da0",
+      accent: val("accent") || DEFAULT_ACCENT,
       output: outputEl ? outputEl.value : "all",
       size: val("card-size") || "us",
       // true = a full page of cards to print at home; false = one card per page.
@@ -579,6 +579,10 @@
   var CARD_INK = "#1c2230";
   var CARD_GREY = "#575c63";
 
+  // The card's accent color until another one is picked: the "Purple" chip,
+  // which is also the default in index.html.
+  var DEFAULT_ACCENT = "#6a35c9";
+
   // The "Scan to save my contact" caption under the QR code, in points.
   var CAPTION_SIZE = 6.5;
 
@@ -683,7 +687,7 @@
     }
     var size = CARD_SIZES[data.size] || CARD_SIZES.us;
     var W = size.w, H = size.h;
-    var acc = data.accent || "#732da0";
+    var acc = data.accent || DEFAULT_ACCENT;
     var ops = [];
 
     // In Arabic the whole card is mirrored: accent bar on the right, QR on the
@@ -882,7 +886,7 @@
   function layoutBack(data, lang, qr) {
     var size = CARD_SIZES[data.size] || CARD_SIZES.us;
     var W = size.w, H = size.h;
-    var acc = data.accent || "#732da0";
+    var acc = data.accent || DEFAULT_ACCENT;
     var rtl = lang === "ar";
     var M = 14;           // the same safe margin as the front
     var captionGap = 9;   // QR box to caption baseline, as on the front

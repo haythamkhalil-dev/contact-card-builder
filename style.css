@@ -734,7 +734,7 @@ select.is-invalid {
 }
 
 /* The same colors as the values in index.html (a test compares them). */
-.swatch--purple { --swatch: #732da0; }
+.swatch--purple { --swatch: #6a35c9; }
 .swatch--navy { --swatch: #1d3557; }
 .swatch--blue { --swatch: #1f5fa8; }
 .swatch--teal { --swatch: #0e6b6b; }
