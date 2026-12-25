@@ -9,6 +9,10 @@ Guidance for working in this repo. Read this first.
 > and on the maintainer's phone, who also reviewed the new Arabic texts. The tag is
 > `v1.1.0`. Not tested yet: iPhone and Safari.
 >
+> **Not released yet (2026-12-25):** the QR `.png` is larger and always the same size (see
+> [Privacy](#privacy)). It was scanned with two programs on the laptop, and from the screen
+> with the maintainer's phone. Not from paper yet.
+>
 > After that, the expected reason to come back is a **real test print** that shows
 > something to fix (see [Fixing print issues](#fixing-print-issues)). Roadmap items 6 and
 > 7 are on hold: don't start them unless the maintainer asks.
@@ -247,6 +251,12 @@ Steps 1–5 shipped then, and step 8 in version 1.1 (2026-12-24); **6 and 7 are 
   2026-12-24: Brave changed 260 of 324,900 pixels by 1 of 255, and Firefox with
   `privacy.resistFingerprinting` changed all of them, so that code could not be scanned.
   `qrPng()` writes the file from the QR's squares instead.
+- **The QR `.png` is always 3000 × 3000 px** (`QR_PNG_SIZE`), and says 300 dpi. Before
+  2026-12-25 it was 10 px per square, so its size followed the contact details, and it got
+  blurry when enlarged. Every square is a whole number of pixels, and the pixels left over
+  widen the white border: 3000 leaves less over than 2000 or 2400 for the usual codes. There
+  is no SVG on purpose: the QR in the PDF is already vector, and at this size enlarging only
+  softens a thin edge of each square.
 - File names still have the local time in them (`fileTimestamp()`), on purpose: they stay
   unique and in order.
 - The promise is said in small, quiet text: in the tagline, and at the end of the form. On

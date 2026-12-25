@@ -693,27 +693,58 @@
     return bytesOf(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).blob());
   }
 
-  test("the QR .png has every square of the QR code, and nothing else in the file", async function () {
-    var qr = sampleQr();
-    var blob = await CC.qrPng(qr);
-    var png = await openPng(await bytesOf(blob));
-    var count = qr.getModuleCount();
-    var size = (count + 8) * 10;
-    assertEqual(blob.type, "image/png");
-    assertEqual(png.names, ["IHDR", "PLTE", "IDAT", "IEND"]);
-    assertEqual([png.width, png.height], [size, size]);
-    var rowBytes = 1 + Math.ceil(size / 8);
-    assertEqual(png.pixels.length, rowBytes * size);
-    var wrong = 0;
-    for (var y = 0; y < size; y++) {
-      for (var x = 0; x < size; x++) {
-        var r = Math.floor(y / 10) - 4, c = Math.floor(x / 10) - 4;
-        var dark = r >= 0 && c >= 0 && r < count && c < count && qr.isDark(r, c);
-        var bit = (png.pixels[y * rowBytes + 1 + (x >> 3)] >> (7 - (x & 7))) & 1;
-        if (bit !== (dark ? 1 : 0)) wrong++;
+  // From the least a QR code can hold to the most, so every size in between
+  // has its pixels per square covered.
+  function qrsOfAllSizes() {
+    var name = { title: "", company: "", phones: [], email: "", links: [] };
+    var links = ["robindoe.com", "github.com/robindoe", "linkedin.com/in/robindoe"];
+    return [
+      CC.buildQrModel("A"),
+      CC.buildQrModel(CC.buildVCard(sampleCard(name))),
+      sampleQr(),
+      CC.buildQrModel(CC.buildVCard(sampleCard({ links: links }))),
+      CC.buildQrModel("x".repeat(2331)),
+    ];
+  }
+
+  test("the QR .png is 3000 x 3000 px with sharp, equal squares, however much is in the code", async function () {
+    for (var qr of qrsOfAllSizes()) {
+      var count = qr.getModuleCount();
+      var blob = await CC.qrPng(qr);
+      var png = await openPng(await bytesOf(blob));
+      assertEqual(blob.type, "image/png");
+      assertEqual([png.width, png.height], [3000, 3000], count + " squares");
+      assertEqual(png.pixels.length, 376 * 3000);
+      var dark = function (x, y) { return (png.pixels[y * 376 + 1 + (x >> 3)] >> (7 - (x & 7))) & 1; };
+
+      // Every QR code has a dark corner square at the top left and top right,
+      // and at the bottom left: they show where the code starts and ends.
+      var start = 0, end = 3000;
+      while (!dark(start, start)) start++;
+      while (!dark(end - 1, start)) end--;
+      var square = (end - start) / count;
+      assertEqual(square % 1, 0, "a whole number of pixels per square");
+      assertTrue(start >= 4 * square && 3000 - end >= 4 * square, "white border of 4 squares or more");
+      assertTrue(Math.abs(start - (3000 - end)) <= 1, "in the middle");
+
+      var wrong = 0;
+      for (var y = 0; y < 3000; y++) {
+        for (var x = 0; x < 3000; x++) {
+          var r = Math.floor((y - start) / square), c = Math.floor((x - start) / square);
+          var expected = r >= 0 && c >= 0 && r < count && c < count && qr.isDark(r, c);
+          if (dark(x, y) !== (expected ? 1 : 0)) wrong++;
+        }
       }
+      assertEqual(wrong, 0, "wrong pixels with " + count + " squares");
     }
-    assertEqual(wrong, 0, "wrong pixels");
+  });
+  test("the QR .png says it prints at 300 dpi, and has nothing else in the file", async function () {
+    var bytes = await bytesOf(await CC.qrPng(sampleQr()));
+    var png = await openPng(bytes);
+    assertEqual(png.names, ["IHDR", "PLTE", "pHYs", "IDAT", "IEND"]);
+    var at = asText(bytes).indexOf("pHYs") + 4;
+    var view = new DataView(bytes.buffer);
+    assertEqual([view.getUint32(at), view.getUint32(at + 4), bytes[at + 8]], [11811, 11811, 1], "pixels per meter");
   });
   test("browsers can open the QR .png, also when it had to be made without packing", async function () {
     var packing = window.CompressionStream;
@@ -724,7 +755,7 @@
         var image = new Image();
         image.src = url;
         await image.decode();
-        assertEqual(image.naturalWidth, (sampleQr().getModuleCount() + 8) * 10);
+        assertEqual([image.naturalWidth, image.naturalHeight], [3000, 3000]);
         URL.revokeObjectURL(url);
       }
     } finally {

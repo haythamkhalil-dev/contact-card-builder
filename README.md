@@ -28,7 +28,9 @@ without internet too.
   preview flips the card over to show it.
 - **QR code** that encodes a vCard, so anyone can scan to save your contact. In the PDF
   it's drawn as **vector squares**, so it stays crisp at any print size. On the card
-  it's as big as your details leave room for, so it scans easily.
+  it's as big as your details leave room for, so it scans easily. The separate `.png` is
+  always **3000 × 3000 px** (25.4 cm or 10 in at 300 dpi) with sharp edges, for print and
+  design use.
 - **`.vcf` contact file** to import the contact directly into any phone or app.
 - Name, title and an optional **company** (saved in the contact as `ORG`), plus one or
   more **labelled phone numbers**, email and links — add/remove rows freely.

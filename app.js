@@ -418,46 +418,54 @@
     try { return buildQrModel(text); } catch (e) { return null; }
   }
 
-  // The QR as a PNG file. `scale` is px per module; `margin` is the quiet zone
-  // in modules (4 is the spec-recommended minimum for reliable scans).
+  // The QR image is always this many pixels wide and high, however much is in
+  // the code. At 300 dpi, the quality print shops ask for, that's 25.4 cm (10 in).
+  var QR_PNG_SIZE = 3000;
+  var QR_PNG_DPI = 300;
+
+  // The QR as a PNG file, for print and design use. Every module (one small
+  // square) is the same whole number of pixels, so all edges are sharp. The
+  // pixels left over go to the white border, which is never narrower than the
+  // 4 modules that the QR standard asks for.
   //
   // It's written here byte by byte, not drawn on a <canvas> and read back:
   // against tracking, Brave changes such pixels slightly, and Firefox with
   // `resistFingerprinting` gives pure noise, a QR that no phone can read.
-  // Nothing but the picture is in the file. Returns a promise of a Blob.
-  function qrPng(qr, opts) {
-    opts = opts || {};
-    var scale = opts.scale || 10;
-    var margin = opts.margin != null ? opts.margin : 4;
-    var dark = hexToRgb(opts.dark || CARD_INK);
-    var light = hexToRgb(opts.light || "#ffffff");
-
+  // Only the picture and its print size are in the file. Returns a promise of
+  // a Blob.
+  function qrPng(qr) {
+    var size = QR_PNG_SIZE;
+    var dark = hexToRgb(CARD_INK);
     var count = qr.getModuleCount();
-    var size = (count + margin * 2) * scale;
+    var scale = Math.floor(size / (count + 4 * 2));   // px per module
+    var start = Math.floor((size - count * scale) / 2);
 
-    // One bit per pixel (0 = light, 1 = dark). Each row of pixels starts with
+    // One bit per pixel (0 = white, 1 = dark). Each row of pixels starts with
     // a byte that names its filter: 0, none.
     var rowBytes = 1 + Math.ceil(size / 8);
     var pixels = new Uint8Array(rowBytes * size);
-    for (var y = 0; y < size; y++) {
-      var r = Math.floor(y / scale) - margin;
-      if (r < 0 || r >= count) continue;
-      for (var x = 0; x < size; x++) {
-        var c = Math.floor(x / scale) - margin;
-        if (c >= 0 && c < count && qr.isDark(r, c)) {
-          pixels[y * rowBytes + 1 + (x >> 3)] |= 128 >> (x & 7);
-        }
+    for (var r = 0; r < count; r++) {
+      var row = new Uint8Array(rowBytes);
+      for (var i = 0; i < count * scale; i++) {
+        var x = start + i;
+        if (qr.isDark(r, Math.floor(i / scale))) row[1 + (x >> 3)] |= 128 >> (x & 7);
       }
+      for (var y = 0; y < scale; y++) pixels.set(row, (start + r * scale + y) * rowBytes);
     }
 
     // Size, then: 1 bit per pixel, colors from a list, and the usual 0, 0, 0.
     var header = bigEndian(size).concat(bigEndian(size), [1, 3, 0, 0, 0]);
-    var colors = [light.r, light.g, light.b, dark.r, dark.g, dark.b];
+    var colors = [255, 255, 255, dark.r, dark.g, dark.b];
+    // The print size, as pixels per meter (that's what the 1 says). Without
+    // it, design programs assume 72 dpi and place the picture over a meter wide.
+    var perMeter = bigEndian(Math.round(QR_PNG_DPI / 0.0254));
+    var resolution = perMeter.concat(perMeter, [1]);
     return deflate(pixels).then(function (data) {
       return new Blob([
         new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),   // "this is a PNG"
         pngChunk("IHDR", header),
         pngChunk("PLTE", colors),
+        pngChunk("pHYs", resolution),
         pngChunk("IDAT", data),
         pngChunk("IEND", []),
       ], { type: "image/png" });
